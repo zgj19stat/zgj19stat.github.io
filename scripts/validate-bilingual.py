@@ -59,7 +59,7 @@ for page, heading, role in ((en, "Academic Service", "Reviewer"), (zh, "学术�
 for page, presenter in ((en, "Yuhang Jiang"), (zh, "姜宇航")):
     assert "Merit Student" not in page.html and "Graduate Student Research Forum" not in page.html
     news = re.search(r'<ul class="recent-news".*?</ul>', page.html, re.S).group()
-    assert re.findall(r'<a\b[^>]*>.*?</a>', news, re.S) == [f'<a href="https://rainstat26.github.io/">{presenter}</a>']
+    assert re.findall(r'<a\b[^>]*>.*?</a>', news, re.S) == [f'<a href="https://rainstat26.github.io/en/">{presenter}</a>']
 assert "教育经历" in zh.html and "教学经历" in zh.html
 assert "中国科协青年人才培育工程博士生专项计划" in zh.html
 assert "中国科协青年人才托举工程博士生专项计划" not in zh.html
