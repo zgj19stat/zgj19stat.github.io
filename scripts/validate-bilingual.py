@@ -42,7 +42,7 @@ en, zh = [Page(root / p / "index.html") for p in ("", "cn")]
 for key in ("data-news-id", "data-service-id", "data-award-id", "data-academic-stage"):
     assert [a[key] for a in en.attrs(key)] == [a[key] for a in zh.attrs(key)]
 assert len(zh.attrs("data-news-id")) == 4
-assert "我的合作者姜宇航" in zh.html and "获评“杰出报告人”" in zh.html
+assert "我的合作者姜宇航" in re.sub(r"<[^>]+>", "", zh.html) and "获评“杰出报告人”" in zh.html
 for professor in ("张三国教授", "周豆豆教授", "马双鸽教授", "梅好教授", "任明旸教授"):
     assert f">{professor}</a>" in zh.html, f"Missing Chinese homepage link for {professor}"
 assert len(zh.attrs("data-award-id")) == 9
@@ -56,10 +56,10 @@ for page, heading, role in ((en, "Academic Service", "Reviewer"), (zh, "学术�
     sections = ['id="recent-news"', 'id="academic-service"', 'id="teaching-experiences"', 'id="awards"']
     positions = [page.html.index(section) for section in sections]
     assert positions == sorted(positions)
-for page in (en, zh):
+for page, presenter in ((en, "Yuhang Jiang"), (zh, "姜宇航")):
     assert "Merit Student" not in page.html and "Graduate Student Research Forum" not in page.html
     news = re.search(r'<ul class="recent-news".*?</ul>', page.html, re.S).group()
-    assert "<a " not in news
+    assert re.findall(r'<a\b[^>]*>.*?</a>', news, re.S) == [f'<a href="https://rainstat26.github.io/">{presenter}</a>']
 assert "教育经历" in zh.html and "教学经历" in zh.html
 assert "中国科协青年人才培育工程博士生专项计划" in zh.html
 assert "中国科协青年人才托举工程博士生专项计划" not in zh.html

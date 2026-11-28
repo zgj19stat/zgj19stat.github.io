@@ -87,7 +87,6 @@ def validate_home(path: Path) -> None:
             "Recent news must retain its accessible list structure")
     news_items = re.findall(r'<li class="recent-news__item"[^>]*>(.*?)</li>', news_html, re.DOTALL)
     require(len(news_items) == 4, "Recent news must contain the four requested updates")
-    require(not re.search(r"<a\b", news_html, re.IGNORECASE), "Recent news must not contain hyperlinks")
     news_text = [" ".join(unescape(re.sub(r"<[^>]+>", "", item)).split()) for item in news_items]
     require(
         re.findall(r'<time class="recent-news__date" datetime="([^"]+)">([^<]+)</time>', news_html)
