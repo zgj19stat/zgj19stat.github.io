@@ -1,3 +1,18 @@
+@media screen and (min-width: 57.8125em) {
+  .profile-home #main,
+  .profile-home .masthead__inner-wrap {
+    max-width: 1280px;
+  }
+
+  .profile-home .page {
+    padding-right: 0;
+  }
+
+  .profile-home .page__content > p {
+    max-width: 80ch;
+  }
+}
+
 .academic-path {
   --path-ink: #374151;
   --path-muted: #66717d;
@@ -91,6 +106,7 @@
 }
 
 .academic-path__card {
+  container: education-card / inline-size;
   height: 100%;
   padding: 1rem;
   border: 1px solid var(--path-border);
@@ -106,6 +122,7 @@
 
 .academic-path__meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
@@ -121,6 +138,8 @@
 
 .academic-path__status {
   display: inline-flex;
+  flex: none;
+  white-space: nowrap;
   align-items: center;
   min-height: 1.35rem;
   padding: 0.15rem 0.42rem;
@@ -216,7 +235,7 @@
   }
 }
 
-@media (max-width: 520px) {
+@container education-card (max-width: 13.5rem) {
   .academic-path__meta {
     align-items: flex-start;
     flex-direction: column;
