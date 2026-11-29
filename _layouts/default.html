@@ -10,7 +10,7 @@
     {% include head/custom.html %}
   </head>
 
-  <body>
+  <body{% if page.translation_key == 'home' %} class="profile-home"{% endif %}>
 
     {% include browser-upgrade.html %}
     {% include masthead.html %}
