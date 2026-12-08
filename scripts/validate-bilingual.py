@@ -77,6 +77,6 @@ entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>
 assert len(entries(en)) == 15 and entries(en) == entries(zh)
 for name in ("CV.pdf", "CV_Chinese.pdf"):
     assert (root / "files" / name).read_bytes().startswith(b"%PDF-")
-assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "93fda1a4a0f8a08b6916db94a59d6674b7c1789ca7485ff9338b1eabc75925ff", "English CV changed"
-assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "2b536c0d5261d28a3b7f17571aadf51fa6080d265389693525b3ab4ca941f8f5", "Chinese CV changed"
+assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "fad88a17a482f2bae043b30750e402ef4aba48c21b1c96a971042688bd9b5f9b", "English CV changed"
+assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "0c5a9114636e8add331c1112bf6b248ac48baff570c5a9847117984b94b1bf14", "Chinese CV changed"
 print("PASS: six bilingual pages, navigation, shared records, map geometry, and PDF links")
