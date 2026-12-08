@@ -79,7 +79,7 @@ hyperedges:
       - ladder
 
   - id: agent
-    title: "Multi-Agent system"
+    title: "Multi-Agent System"
     # Periodic cubic B-spline; controls: [[97,386],[180,373],[278,405],[383,431],[381,493],[298,501],[184,473],[100,455]].
     path: "M 182.5 380.5 C 212.667 383.667, 245.333 394.333, 279.167 404.0 C 313.0 413.667, 348.0 422.333, 365.167 437.0 C 382.333 451.667, 381.667 472.333, 367.5 484.0 C 353.333 495.667, 325.667 498.333, 292.833 495.0 C 260.0 491.667, 222.0 482.333, 189.0 474.667 C 156.0 467.0, 128.0 461.0, 113.5 446.5 C 99.0 432.0, 98.0 409.0, 111.333 395.333 C 124.667 381.667, 152.333 377.333, 182.5 380.5 Z"
     label_x: 159
@@ -253,11 +253,11 @@ works:
       - label: "arXiv"
         url: "https://arxiv.org/abs/2611.32430"
     map:
-      x: 150
-      y: 207
-      label_x: 150
-      label_y: 189
-      label_anchor: "middle"
+      x: 115
+      y: 133
+      label_x: 134
+      label_y: 137
+      label_anchor: "start"
     timeline:
       y: 105
       label_y: 87
@@ -346,11 +346,11 @@ works:
       - label: "Article"
         url: "https://doi.org/10.1093/biomtc/ujag205"
     map:
-      x: 115
-      y: 133
-      label_x: 134
-      label_y: 137
-      label_anchor: "start"
+      x: 150
+      y: 207
+      label_x: 150
+      label_y: 189
+      label_anchor: "middle"
     timeline:
       y: 150
       label_dx: -15
