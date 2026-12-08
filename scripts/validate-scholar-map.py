@@ -44,12 +44,14 @@ EXPECTED_HYPEREDGES = {
         "ladder",
     },
     "agent": {
+        "whoa",
         "agent-cue",
         "bad-genius-harness-evolution",
     },
 }
 
 EXPECTED_MAP_LABELS = {
+    "whoa": "WHOA",
     "ladder": "LADDER",
     "pattern-calibrated-multimodal-prediction": "MOSAIC",
     "information-transfer": "Transfer-Label-Noise",
@@ -67,6 +69,7 @@ EXPECTED_MAP_LABELS = {
 }
 
 EXPECTED_TIMELINE_LABELS = {
+    "whoa": ("765", "454", "end"),
     "ladder": ("630", "87", "middle"),
     "pattern-calibrated-multimodal-prediction": ("630", "414", "middle"),
     "information-transfer": ("540", "374", "middle"),
@@ -77,7 +80,7 @@ EXPECTED_TIMELINE_LABELS = {
     "joint-disease-interconnections": ("705", "344", "end"),
     "directed-hypergraphs": ("660", "213", "middle"),
     "distributed-hub-detection": ("705", "262", "end"),
-    "functional-latent-space-model": ("705", "133", "end"),
+    "functional-latent-space-model": ("765", "154", "end"),
     "disease-network": ("510", "153", "middle"),
     "agent-cue": ("705", "504", "end"),
     "bad-genius-harness-evolution": ("675", "449", "end"),
@@ -240,7 +243,7 @@ def main() -> int:
     validate_contours(parser)
 
     stages = Counter(attributes.get("data-stage") for attributes in parser.paper_nodes.values())
-    require(stages == {"manuscript": 11, "publication": 3}, f"unexpected map status counts: {stages}")
+    require(stages == {"manuscript": 11, "publication": 4}, f"unexpected map status counts: {stages}")
 
     map_labels = {work_id: attributes.get("data-map-label", "") for work_id, attributes in parser.paper_nodes.items()}
     require(map_labels == EXPECTED_MAP_LABELS, f"unexpected map labels: {map_labels}")
@@ -385,19 +388,25 @@ def main() -> int:
     flsm_start = html.index('<li id="functional-latent-space-model"')
     flsm_end = html.index("</li>", flsm_start)
     flsm_entry = html[flsm_start:flsm_end]
-    require("<em>Biometrics</em> — Accepted, October 2026." in flsm_entry, "the FLSM journal, acceptance, or date is incorrect")
-    require("Biometrics · Accepted · Oct 2026" in html, "the FLSM map metadata is not updated")
-    require(
-        parser.paper_nodes["functional-latent-space-model"].get("data-timeline-date") == "Oct 2026",
-        "the FLSM timeline date is not updated",
-    )
+    require("<em>Biometrics</em>, 82(4), ujag205, December 2026." in flsm_entry, "incorrect FLSM issue")
+    require('href="https://doi.org/10.1093/biomtc/ujag205"' in flsm_entry, "missing FLSM article link")
+    whoa_start = html.index('<li id="whoa"')
+    whoa_entry = html[whoa_start:html.index("</li>", whoa_start)]
+    require('href="https://arxiv.org/abs/2612.10746"' in whoa_entry, "missing WHOA preprint link")
+    require(whoa_entry.count('aria-label="Co-first author"') == 3, "incorrect WHOA author credits")
+    for work_id, stage in [("functional-latent-space-model", "publication"), ("whoa", "manuscript")]:
+        node = parser.paper_nodes[work_id]
+        require(node["data-stage"] == parser.publication_items[work_id]["data-stage"] == stage,
+                f"{work_id}: incorrect stage")
+        require(node["data-timeline-date"] == "Dec 2026" and node["data-timeline-x"] == "780",
+                f"{work_id}: expected the December 2026 tick")
 
     require(
         f"Explore {len(expected_work_ids)} works across {len(EXPECTED_HYPEREDGES)} research themes" in html,
         "the map description does not match its works and themes",
     )
-    require("From Jan 2025 to Nov 2026" in html, "the timeline range is not updated")
-    require(html.count('aria-label="Corresponding author"') == 18, "unexpected number of corresponding-author marks")
+    require("From Jan 2025 to Dec 2026" in html, "the timeline range is not updated")
+    require(html.count('aria-label="Corresponding author"') == 19, "unexpected number of corresponding-author marks")
     require("research-hypergraph.css" in " ".join(parser.assets), "research map stylesheet is missing")
     require("research-hypergraph.js" in " ".join(parser.assets), "research map script is missing")
 

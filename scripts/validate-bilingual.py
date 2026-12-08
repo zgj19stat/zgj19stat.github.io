@@ -74,7 +74,7 @@ en, zh = [Page(root / p / "index.html") for p in ("publications", "cn/publicatio
 for key in ("data-work-id", "data-hyperedge-shape", "data-timeline-stem"):
     assert en.attrs(key) == zh.attrs(key), f"map geometry/metadata differs: {key}"
 entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>', p.html, re.S)
-assert len(entries(en)) == 14 and entries(en) == entries(zh)
+assert len(entries(en)) == 15 and entries(en) == entries(zh)
 for name in ("CV.pdf", "CV_Chinese.pdf"):
     assert (root / "files" / name).read_bytes().startswith(b"%PDF-")
 assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "93fda1a4a0f8a08b6916db94a59d6674b7c1789ca7485ff9338b1eabc75925ff", "English CV changed"
