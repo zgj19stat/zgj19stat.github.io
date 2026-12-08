@@ -50,25 +50,34 @@
         </g>
 
         <g class="research-hypergraph__timeline-layer" data-map-timeline aria-hidden="true">
-          <rect class="research-hypergraph__timeline-band" x="435" y="72" width="360" height="448" rx="18"></rect>
-          <text class="research-hypergraph__timeline-year" x="270" y="88" text-anchor="middle">2025</text>
-          <text class="research-hypergraph__timeline-year" x="585" y="88" text-anchor="middle">2026</text>
-          <path class="research-hypergraph__timeline-axis" d="M 70 275 H 795"></path>
-          <line class="research-hypergraph__timeline-divider" x1="435" y1="94" x2="435" y2="507"></line>
-
-          {% assign timeline_ticks = "90:Jan ’25,450:Jan,510:Mar,540:Apr,570:May,630:Jul,660:Aug,690:Sep,720:Oct,750:Nov,780:Dec" | split: "," %}
-          {% for tick in timeline_ticks %}
-            {% assign tick_parts = tick | split: ":" %}
-            <line class="research-hypergraph__timeline-tick" x1="{{ tick_parts[0] }}" y1="268" x2="{{ tick_parts[0] }}" y2="282"></line>
-            <text class="research-hypergraph__timeline-month" x="{{ tick_parts[0] }}" y="305" text-anchor="middle">{{ tick_parts[1] }}</text>
+          {% assign months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec" | split: " " %}
+          {% for year in publication_data.timeline_years %}
+            {% assign scale = year[1] %}
+            {% assign year_width = scale.month_width | times: 12 %}
+            {% unless forloop.first %}
+              <rect class="research-hypergraph__timeline-band" x="{{ scale.start }}" y="72" width="{{ year_width }}" height="448" rx="18"></rect>
+              <line class="research-hypergraph__timeline-divider" x1="{{ scale.start }}" y1="94" x2="{{ scale.start }}" y2="507"></line>
+            {% endunless %}
+            <text class="research-hypergraph__timeline-year" x="{{ year_width | divided_by: 2 | plus: scale.start }}" y="60" text-anchor="middle">{{ year[0] }}</text>
+            <path class="research-hypergraph__timeline-axis" d="M {{ scale.start }} 275 h {{ year_width }}"></path>
+            {% for month in months %}
+              {% assign remainder = forloop.index0 | modulo: scale.tick_every %}
+              {% if remainder == 0 %}
+                {% assign tick_date = month | append: " " | append: year[0] %}
+                {% capture tick_x %}{% include timeline-month-x.html date=tick_date %}{% endcapture %}
+                <line class="research-hypergraph__timeline-tick" data-timeline-month="{{ tick_date }}" x1="{{ tick_x }}" y1="268" x2="{{ tick_x }}" y2="282"></line>
+                <text class="research-hypergraph__timeline-month" x="{{ tick_x }}" y="305" text-anchor="middle">{% if site_lang == 'zh' %}{{ forloop.index }}月{% else %}{{ month }}{% endif %}</text>
+              {% endif %}
+            {% endfor %}
           {% endfor %}
 
           {% for work in publication_data.works %}
+            {% capture timeline_x %}{% include timeline-month-x.html date=work.timeline.date %}{% endcapture %}
             <line class="research-hypergraph__timeline-stem research-hypergraph__timeline-stem--{{ work.stage }}"
                   data-timeline-stem="{{ work.id }}"
-                  x1="{{ work.timeline.x }}"
+                  x1="{{ timeline_x }}"
                   y1="275"
-                  x2="{{ work.timeline.x }}"
+                  x2="{{ timeline_x }}"
                   y2="{{ work.timeline.y }}"></line>
           {% endfor %}
         </g>
@@ -78,20 +87,21 @@
             {% capture memberships %}{% for edge in publication_data.hyperedges %}{% if edge.members contains work.id %}{{ edge.id }} {% endif %}{% endfor %}{% endcapture %}
             {% assign theme_label_dx = work.map.label_x | minus: work.map.x %}
             {% assign theme_label_dy = work.map.label_y | minus: work.map.y %}
-            {% assign timeline_label_dx = work.timeline.label_x | minus: work.timeline.x %}
+            {% capture timeline_x %}{% include timeline-month-x.html date=work.timeline.date %}{% endcapture %}
+            {% assign timeline_label_dx = work.timeline.label_dx | default: 0 %}
             {% assign timeline_label_dy = work.timeline.label_y | minus: work.timeline.y %}
             <g class="research-hypergraph__paper research-hypergraph__paper--{{ work.stage }}"
                role="link"
                tabindex="0"
                transform="translate({{ work.map.x }} {{ work.map.y }})"
-               style="--paper-theme-x: {{ work.map.x }}px; --paper-theme-y: {{ work.map.y }}px; --paper-timeline-x: {{ work.timeline.x }}px; --paper-timeline-y: {{ work.timeline.y }}px;"
+               style="--paper-theme-x: {{ work.map.x }}px; --paper-theme-y: {{ work.map.y }}px; --paper-timeline-x: {{ timeline_x }}px; --paper-timeline-y: {{ work.timeline.y }}px;"
                data-href="#{{ work.id }}"
                data-work-id="{{ work.id }}"
                data-map-label="{{ work.map_label }}"
                data-stage="{{ work.stage }}"
                data-theme-x="{{ work.map.x }}"
                data-theme-y="{{ work.map.y }}"
-               data-timeline-x="{{ work.timeline.x }}"
+               data-timeline-x="{{ timeline_x }}"
                data-timeline-y="{{ work.timeline.y }}"
                data-timeline-date="{{ work.timeline.date }}"
                data-hyperedges="{{ memberships | strip }}"
@@ -113,7 +123,7 @@
                     text-anchor="{{ work.timeline.label_anchor }}"
                     data-label-work-id="{{ work.id }}"
                     data-label-view="timeline"
-                    data-label-x="{{ work.timeline.label_x }}"
+                    data-label-x="{{ timeline_x | plus: timeline_label_dx }}"
                     data-label-y="{{ work.timeline.label_y }}"
                     data-label-anchor="{{ work.timeline.label_anchor }}">{{ work.map_label }}</text>
               <title>{{ work.title }} — {{ work.map_meta }}</title>
@@ -159,7 +169,7 @@
         <span><i class="research-hypergraph__legend-node research-hypergraph__legend-node--manuscript" aria-hidden="true"></i>Manuscript</span>
         <span><i class="research-hypergraph__legend-node research-hypergraph__legend-node--publication" aria-hidden="true"></i>Publication</span>
       </div>
-      <p class="research-hypergraph__method-note">{% if site_lang == 'zh' %}横轴表示时间，上下错开排列是为了让标签更清楚。{% else %}Horizontal position encodes month and year; vertical offsets only prevent labels from overlapping.{% endif %}</p>
+      <p class="research-hypergraph__method-note">{% if site_lang == 'zh' %}论文较多的年份占用更宽的空间，每年内的月份等距排列。{% else %}Years with more papers take up more space. Months are evenly spaced within each year.{% endif %}</p>
     </section>
 
     {% for edge in publication_data.hyperedges %}
