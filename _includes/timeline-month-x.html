@@ -1,0 +1,5 @@
+{%- assign year_key = include.date | date: "%Y" -%}
+{%- assign scale = site.data.publications.timeline_years[year_key] -%}
+{%- assign month_index = include.date | date: "%m" | minus: 1 -%}
+{%- assign half_month = scale.month_width | divided_by: 2.0 -%}
+{{- month_index | times: scale.month_width | plus: scale.start | plus: half_month | round -}}

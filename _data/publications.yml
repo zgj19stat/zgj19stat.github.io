@@ -11,6 +11,11 @@ areas:
     title: "Agent Research"
     description: "Agent evaluation, Harness evolution, Multi-Agent System."
 
+# Timeline units per calendar month; each year begins where the previous one ends.
+timeline_years:
+  "2025": {start: 56, month_width: 10, tick_every: 6}
+  "2026": {start: 176, month_width: 52, tick_every: 1}
+
 hyperedges:
   - id: transfer-learning
     title: "Transfer Learning"
@@ -80,6 +85,7 @@ hyperedges:
     label_x: 159
     label_y: 368
     members:
+      - whoa
       - agent-cue
       - bad-genius-harness-evolution
 
@@ -105,9 +111,7 @@ works:
       label_y: 429
       label_anchor: "middle"
     timeline:
-      x: 630
       y: 105
-      label_x: 630
       label_y: 87
       label_anchor: "middle"
       date: "Jul 2026"
@@ -134,9 +138,7 @@ works:
       label_y: 120
       label_anchor: "start"
     timeline:
-      x: 630
       y: 390
-      label_x: 630
       label_y: 414
       label_anchor: "middle"
       date: "Jul 2026"
@@ -160,9 +162,7 @@ works:
       label_y: 170
       label_anchor: "end"
     timeline:
-      x: 540
       y: 350
-      label_x: 540
       label_y: 374
       label_anchor: "middle"
       date: "Apr 2026"
@@ -186,9 +186,7 @@ works:
       label_y: 318
       label_anchor: "middle"
     timeline:
-      x: 450
       y: 390
-      label_x: 450
       label_y: 414
       label_anchor: "middle"
       date: "Jan 2026"
@@ -214,9 +212,7 @@ works:
       label_y: 333
       label_anchor: "middle"
     timeline:
-      x: 90
       y: 170
-      label_x: 90
       label_y: 153
       label_anchor: "middle"
       date: "Jan 2025"
@@ -238,9 +234,8 @@ works:
       label_y: 224
       label_anchor: "end"
     timeline:
-      x: 750
       y: 385
-      label_x: 735
+      label_dx: -15
       label_y: 389
       label_anchor: "end"
       date: "Nov 2026"
@@ -264,9 +259,7 @@ works:
       label_y: 189
       label_anchor: "middle"
     timeline:
-      x: 750
       y: 105
-      label_x: 750
       label_y: 87
       label_anchor: "middle"
       date: "Nov 2026"
@@ -287,9 +280,8 @@ works:
       label_y: 299
       label_anchor: "middle"
     timeline:
-      x: 720
       y: 320
-      label_x: 705
+      label_dx: -15
       label_y: 344
       label_anchor: "end"
       date: "Oct 2026"
@@ -313,9 +305,7 @@ works:
       label_y: 189
       label_anchor: "middle"
     timeline:
-      x: 660
       y: 230
-      label_x: 660
       label_y: 213
       label_anchor: "middle"
       date: "Aug 2026"
@@ -337,22 +327,24 @@ works:
       label_y: 261
       label_anchor: "middle"
     timeline:
-      x: 720
       y: 230
-      label_x: 705
+      label_dx: -15
       label_y: 262
       label_anchor: "end"
       date: "Oct 2026"
 
   - id: functional-latent-space-model
     area: network-and-graphical-models
-    stage: manuscript
+    stage: publication
     title: "A Functional Latent Space Model for Time-varying Networks with Applications to Clinical Outcomes Data"
     map_label: "FLSM"
-    map_meta: "Biometrics · Accepted · Oct 2026"
+    map_meta: "Publication · Biometrics · Dec 2026"
     authors_html: >-
       <strong>Guojun Zhu</strong>, Ruiyue Wang, Rong Li, Sanguo Zhang, Ben-Chang Shia, Shuangge Ma, Hao Mei<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
-    details_html: "<em>Biometrics</em> — Accepted, October 2026."
+    details_html: "<em>Biometrics</em>, 82(4), December 2026."
+    links:
+      - label: "Article"
+        url: "https://doi.org/10.1093/biomtc/ujag205"
     map:
       x: 115
       y: 133
@@ -360,12 +352,11 @@ works:
       label_y: 137
       label_anchor: "start"
     timeline:
-      x: 720
       y: 150
-      label_x: 705
-      label_y: 133
+      label_dx: -15
+      label_y: 154
       label_anchor: "end"
-      date: "Oct 2026"
+      date: "Dec 2026"
 
   - id: disease-network
     area: network-and-graphical-models
@@ -386,12 +377,38 @@ works:
       label_y: 294
       label_anchor: "start"
     timeline:
-      x: 510
       y: 170
-      label_x: 510
       label_y: 153
       label_anchor: "middle"
       date: "Mar 2026"
+
+  - id: whoa
+    area: agent-research
+    stage: manuscript
+    title: "Can't Be Done or Can't Do? Attributing Abstention in Decentralized Heterogeneous Multi-Agent Systems"
+    map_label: "WHOA"
+    map_meta: "Manuscript · Dec 2026"
+    authors_html: >-
+      <strong>Guojun Zhu</strong><sup class="author-note" aria-label="Co-first author">&#35;</sup>,
+      Zhi Zhang<sup class="author-note" aria-label="Co-first author">&#35;</sup>,
+      Xinyou Chen<sup class="author-note" aria-label="Co-first author">&#35;</sup>,
+      Doudou Zhou<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
+    details_html: "Manuscript, Dec. 2026."
+    links:
+      - label: "arXiv"
+        url: "https://arxiv.org/abs/2612.10746"
+    map:
+      x: 218
+      y: 450
+      label_x: 236
+      label_y: 454
+      label_anchor: "start"
+    timeline:
+      y: 450
+      label_dx: -15
+      label_y: 454
+      label_anchor: "end"
+      date: "Dec 2026"
 
   - id: agent-cue
     area: agent-research
@@ -412,9 +429,8 @@ works:
       label_y: 403
       label_anchor: "middle"
     timeline:
-      x: 720
       y: 480
-      label_x: 705
+      label_dx: -15
       label_y: 504
       label_anchor: "end"
       date: "Oct 2026"
@@ -438,9 +454,8 @@ works:
       label_y: 482
       label_anchor: "middle"
     timeline:
-      x: 690
       y: 425
-      label_x: 675
+      label_dx: -15
       label_y: 449
       label_anchor: "end"
       date: "Sep 2026"

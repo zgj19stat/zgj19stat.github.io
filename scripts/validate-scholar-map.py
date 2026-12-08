@@ -44,12 +44,14 @@ EXPECTED_HYPEREDGES = {
         "ladder",
     },
     "agent": {
+        "whoa",
         "agent-cue",
         "bad-genius-harness-evolution",
     },
 }
 
 EXPECTED_MAP_LABELS = {
+    "whoa": "WHOA",
     "ladder": "LADDER",
     "pattern-calibrated-multimodal-prediction": "MOSAIC",
     "information-transfer": "Transfer-Label-Noise",
@@ -67,20 +69,21 @@ EXPECTED_MAP_LABELS = {
 }
 
 EXPECTED_TIMELINE_LABELS = {
-    "ladder": ("630", "87", "middle"),
-    "pattern-calibrated-multimodal-prediction": ("630", "414", "middle"),
-    "information-transfer": ("540", "374", "middle"),
-    "locally-transfer": ("735", "389", "end"),
-    "federated-class-incremental-learning": ("450", "414", "middle"),
-    "conditional-generative-multisource": ("90", "153", "middle"),
-    "cine": ("750", "87", "middle"),
-    "joint-disease-interconnections": ("705", "344", "end"),
-    "directed-hypergraphs": ("660", "213", "middle"),
-    "distributed-hub-detection": ("705", "262", "end"),
-    "functional-latent-space-model": ("705", "133", "end"),
-    "disease-network": ("510", "153", "middle"),
-    "agent-cue": ("705", "504", "end"),
-    "bad-genius-harness-evolution": ("675", "449", "end"),
+    "whoa": ("-15", "454", "end"),
+    "ladder": ("0", "87", "middle"),
+    "pattern-calibrated-multimodal-prediction": ("0", "414", "middle"),
+    "information-transfer": ("0", "374", "middle"),
+    "locally-transfer": ("-15", "389", "end"),
+    "federated-class-incremental-learning": ("0", "414", "middle"),
+    "conditional-generative-multisource": ("0", "153", "middle"),
+    "cine": ("0", "87", "middle"),
+    "joint-disease-interconnections": ("-15", "344", "end"),
+    "directed-hypergraphs": ("0", "213", "middle"),
+    "distributed-hub-detection": ("-15", "262", "end"),
+    "functional-latent-space-model": ("-15", "154", "end"),
+    "disease-network": ("0", "153", "middle"),
+    "agent-cue": ("-15", "504", "end"),
+    "bad-genius-harness-evolution": ("-15", "449", "end"),
 }
 
 
@@ -96,7 +99,8 @@ class PublicationPageParser(HTMLParser):
         self.map_canvas: dict[str, str] = {}
         self.map_root: dict[str, str] = {}
         self.view_buttons: dict[str, dict[str, str]] = {}
-        self.timeline_stems: set[str] = set()
+        self.timeline_stems: dict[str, dict[str, str]] = {}
+        self.timeline_ticks: dict[str, int] = {}
         self.paper_hit_targets: list[dict[str, str]] = []
         self.paper_labels: dict[str, dict[str, dict[str, str]]] = {
             "themes": {},
@@ -123,7 +127,9 @@ class PublicationPageParser(HTMLParser):
             self.view_buttons[attributes["data-map-view-button"]] = attributes
 
         if attributes.get("data-timeline-stem"):
-            self.timeline_stems.add(attributes["data-timeline-stem"])
+            self.timeline_stems[attributes["data-timeline-stem"]] = attributes
+        if attributes.get("data-timeline-month"):
+            self.timeline_ticks[attributes["data-timeline-month"]] = int(attributes["x1"])
 
         if "data-research-map-canvas" in attributes:
             self.map_canvas = attributes
@@ -240,7 +246,7 @@ def main() -> int:
     validate_contours(parser)
 
     stages = Counter(attributes.get("data-stage") for attributes in parser.paper_nodes.values())
-    require(stages == {"manuscript": 11, "publication": 3}, f"unexpected map status counts: {stages}")
+    require(stages == {"manuscript": 11, "publication": 4}, f"unexpected map status counts: {stages}")
 
     map_labels = {work_id: attributes.get("data-map-label", "") for work_id, attributes in parser.paper_nodes.items()}
     require(map_labels == EXPECTED_MAP_LABELS, f"unexpected map labels: {map_labels}")
@@ -249,7 +255,17 @@ def main() -> int:
     require(set(parser.view_buttons) == {"themes", "timeline"}, "the map must expose Themes and Timeline controls")
     require(parser.view_buttons["themes"].get("aria-pressed") == "true", "Themes must be selected by default")
     require(parser.view_buttons["timeline"].get("aria-pressed") == "false", "Timeline must be unselected by default")
-    require(parser.timeline_stems == expected_work_ids, "timeline stems do not match the expected works")
+    require(set(parser.timeline_stems) == expected_work_ids, "timeline stems do not match the expected works")
+    months = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+    ticks = parser.timeline_ticks
+    monthly_steps = {ticks[b+" 2026"] - ticks[a+" 2026"] for a, b in zip(months, months[1:])}
+    require(len(monthly_steps) == 1 and 0 < ticks["Jul 2025"] - ticks["Jan 2025"] < 6 * min(monthly_steps),
+            "months must be evenly spaced within 2026 and 2025 must use a shorter scale")
+    for work_id, node in parser.paper_nodes.items():
+        stem = parser.timeline_stems[work_id]
+        require(stem["x1"] == stem["x2"] == node["data-timeline-x"], f"{work_id}: stem and node are misaligned")
+        if node["data-timeline-date"] in ticks:
+            require(int(stem["x1"]) == ticks[node["data-timeline-date"]], f"{work_id}: incorrect month position")
     require(
         set(parser.paper_labels["themes"]) == expected_work_ids,
         "theme-view labels do not match the expected works",
@@ -260,7 +276,7 @@ def main() -> int:
     )
     actual_timeline_labels = {
         work_id: (
-            attributes.get("data-label-x", ""),
+            attributes.get("x", ""),
             attributes.get("data-label-y", ""),
             attributes.get("data-label-anchor", ""),
         )
@@ -377,27 +393,32 @@ def main() -> int:
         "the Distributed Hub map metadata is not updated",
     )
     require(
-        parser.paper_nodes["distributed-hub-detection"].get("data-timeline-date") == "Oct 2026"
-        and parser.paper_nodes["distributed-hub-detection"].get("data-timeline-x") == "720",
+        parser.paper_nodes["distributed-hub-detection"].get("data-timeline-date") == "Oct 2026",
         "Distributed Hub must be positioned in October 2026 on the timeline",
     )
 
     flsm_start = html.index('<li id="functional-latent-space-model"')
     flsm_end = html.index("</li>", flsm_start)
     flsm_entry = html[flsm_start:flsm_end]
-    require("<em>Biometrics</em> — Accepted, October 2026." in flsm_entry, "the FLSM journal, acceptance, or date is incorrect")
-    require("Biometrics · Accepted · Oct 2026" in html, "the FLSM map metadata is not updated")
-    require(
-        parser.paper_nodes["functional-latent-space-model"].get("data-timeline-date") == "Oct 2026",
-        "the FLSM timeline date is not updated",
-    )
+    require("<em>Biometrics</em>, 82(4), December 2026." in flsm_entry, "incorrect FLSM issue")
+    require('href="https://doi.org/10.1093/biomtc/ujag205"' in flsm_entry, "missing FLSM article link")
+    whoa_start = html.index('<li id="whoa"')
+    whoa_entry = html[whoa_start:html.index("</li>", whoa_start)]
+    require('href="https://arxiv.org/abs/2612.10746"' in whoa_entry, "missing WHOA preprint link")
+    require(whoa_entry.count('aria-label="Co-first author"') == 3, "incorrect WHOA author credits")
+    for work_id, stage in [("functional-latent-space-model", "publication"), ("whoa", "manuscript")]:
+        node = parser.paper_nodes[work_id]
+        require(node["data-stage"] == parser.publication_items[work_id]["data-stage"] == stage,
+                f"{work_id}: incorrect stage")
+        require(node["data-timeline-date"] == "Dec 2026",
+                f"{work_id}: expected the December 2026 tick")
 
     require(
         f"Explore {len(expected_work_ids)} works across {len(EXPECTED_HYPEREDGES)} research themes" in html,
         "the map description does not match its works and themes",
     )
-    require("From Jan 2025 to Nov 2026" in html, "the timeline range is not updated")
-    require(html.count('aria-label="Corresponding author"') == 18, "unexpected number of corresponding-author marks")
+    require("From Jan 2025 to Dec 2026" in html, "the timeline range is not updated")
+    require(html.count('aria-label="Corresponding author"') == 19, "unexpected number of corresponding-author marks")
     require("research-hypergraph.css" in " ".join(parser.assets), "research map stylesheet is missing")
     require("research-hypergraph.js" in " ".join(parser.assets), "research map script is missing")
 
