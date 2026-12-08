@@ -177,8 +177,8 @@ works:
       Zenghao Guan, <strong>Guojun Zhu</strong>, Yucan Zhou, Wu Liu, Weiping Wang, Jiebo Luo, Xiaoyan Gu<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
     details_html: "<em>International World Wide Web Conference (WWW)</em>, Jan 2026."
     links:
-      - label: "arXiv"
-        url: "https://arxiv.org/abs/2506.01327"
+      - label: "Article"
+        url: "https://doi.org/10.1145/3774904.3792350"
     map:
       x: 504
       y: 289
@@ -203,8 +203,6 @@ works:
     links:
       - label: "Article"
         url: "https://proceedings.mlr.press/v258/zhu25a.html"
-      - label: "Slides"
-        url: "https://github.com/zgj19stat/zgj19stat.github.io/blob/master/files/STWGAN_slides.pdf"
     map:
       x: 636
       y: 304
@@ -368,8 +366,8 @@ works:
       <strong>Guojun Zhu</strong>, Ruiyue Wang, Rong Li, Sanguo Zhang, Shuangge Ma, Guanzhong Qiao, Hao Mei<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
     details_html: "<em>Annals of Applied Statistics (AOAS)</em>, March 2026."
     links:
-      - label: "Slides"
-        url: "https://github.com/zgj19stat/zgj19stat.github.io/blob/master/files/MTFLSM_slides.pdf"
+      - label: "Article"
+        url: "https://doi.org/10.1214/25-AOAS2121"
     map:
       x: 114
       y: 290
