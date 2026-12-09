@@ -45,8 +45,6 @@ function mount(model) {
     tab: "today",
     work: null,
     maxRing: 2,
-    people: null,
-    directions: null,
   };
   const intro = root.querySelector("[data-intro]");
   intro.dataset.type = "";
@@ -175,28 +173,6 @@ function mount(model) {
   const mapTools = el("div", "hl-map-tools"),
     hint = el("span", "hl-hint", L.hint);
   mapTools.append(hint, button(L.reset, map.reset));
-  if (meta.research) {
-    for (const [layer, source, label] of [
-      ["directions", "fronts", L.directionLayer],
-      ["people", "people", L.peopleLayer],
-    ]) {
-      if (layer === "directions" && !lens.directions.length) continue;
-      const toggle = button(label, async () => {
-        toggle.disabled = true;
-        try {
-          state[layer] = state[layer] ? null : await store.get(source + ".json");
-          toggle.setAttribute("aria-pressed", String(Boolean(state[layer])));
-          map.refresh();
-        } catch {
-          toggle.title = L.failed;
-        } finally {
-          toggle.disabled = false;
-        }
-      });
-      toggle.setAttribute("aria-pressed", "false");
-      mapTools.append(toggle);
-    }
-  }
   view.append(mapTools);
   const chipButtons = lens.themes.map((theme, i) => {
     const b = button(

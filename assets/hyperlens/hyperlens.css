@@ -269,10 +269,6 @@
   border: 1px solid #54677c;
   font-size: 12px;
 }
-#hyperlens .hl-map-tools button[aria-pressed="false"] {
-  color: #a4b0bd;
-  border-color: #384556;
-}
 #hyperlens .hl-tip {
   pointer-events: none;
   position: absolute;
