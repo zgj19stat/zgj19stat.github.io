@@ -221,7 +221,6 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         stats(panel, L.stats, [
           visible.filter((p) => p.flags & 2).length,
           visible.filter((p) => p.month === Math.floor(state.month)).length,
-          visible.filter((p) => p.flags & 4).length,
         ]);
         const brief = today["brief_" + lang] || (today.brief_en && "EN · " + today.brief_en);
         if (brief && state.month === state.latest && !state.selected.length) {
