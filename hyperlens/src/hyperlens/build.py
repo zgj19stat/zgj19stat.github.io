@@ -1,0 +1,272 @@
+"""Write and validate the M1 site bundle. Only arXiv-sourced abstracts are public."""
+
+import gzip
+import hashlib
+import json
+import math
+from collections import Counter, defaultdict
+from datetime import date
+from urllib.parse import quote
+from xml.etree import ElementTree as ET
+
+from .embed import REVISION
+from .place import layout, position
+
+COLUMNS = ["id", "x", "y", "ring", "themes", "dir", "a1", "a2", "month", "flags"]
+ATOM = "http://www.w3.org/2005/Atom"
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n",
+        encoding="utf-8",
+    )
+
+
+def shard(key):
+    return hashlib.sha256(key.encode()).hexdigest()[:2]
+
+
+def feed(path, cfg, label, entries, now, zh):
+    ET.register_namespace("", ATOM)
+    root = ET.Element(
+        f"{{{ATOM}}}feed", {"{http://www.w3.org/XML/1998/namespace}lang": "zh" if zh else "en"}
+    )
+
+    def tag(parent, name, text=None, **attr):
+        node = ET.SubElement(parent, "{" + ATOM + "}" + name, attr)
+        node.text = text
+        return node
+
+    origin = cfg["owner"]["homepage"].rstrip("/")
+    page = origin + cfg["site"]["languages"]["zh" if zh else "en"]["path"]
+    self_url = (
+        origin
+        + cfg["site"]["data_url"]
+        + (("feeds/" if path.parent.name == "feeds" else "") + quote(path.name))
+    )
+    tag(root, "id", self_url)
+    tag(root, "title", label)
+    tag(root, "updated", now)
+    tag(root, "link", rel="self", href=self_url)
+    tag(tag(root, "author"), "name", cfg["owner"]["name"])
+    for p in entries:
+        item = tag(root, "entry")
+        url = page + "#paper=" + quote(p["id"], safe="")
+        tag(item, "id", url)
+        tag(item, "title", p["title"])
+        tag(item, "link", href=url)
+        tag(item, "updated", now)
+        tag(item, "published", p["date"] + "T00:00:00Z")
+    path.parent.mkdir(exist_ok=True, parents=True)
+    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+
+
+def build(site, cfg, themes, anchors, papers, start, end, now, report):
+    theme_ids = list(themes)
+    geom = layout(anchors, theme_ids, cfg["geometry"])
+    public_anchors = [
+        {**{k: a[k] for k in ("key", "short", "title", "themes", "status", "links", "venue")}, **g}
+        for a, g in zip(anchors, geom)
+    ]
+    write_json(
+        site / "lens.json",
+        dict(
+            themes=list(themes.values()),
+            anchors=public_anchors,
+            directions=[],
+            ring_cuts=cfg["scoring"]["ring_cuts"],
+            geometry=cfg["geometry"],
+        ),
+    )
+    selected = [p for p in papers if p["score"]["included"]]
+    points = {c: [] for c in COLUMNS}
+    by_shard, beam, citing, new = (defaultdict(list) for _ in range(4))
+    for p in selected:
+        s, key = p["score"], p["id"]
+        nearest = s["closest"]
+        a1, a2 = [a["index"] for a in nearest[:2]]
+        x, y = position(key, s, geom, cfg)
+        date_obj = date.fromisoformat(p["date"])
+        flags = (int(p["new"]) << 1) | (int(bool(p["cites_anchors"])) << 2) | (int(p["published"]) << 3)
+        row = [
+            key,
+            x,
+            y,
+            s["ring"],
+            sum(1 << theme_ids.index(t) for t in s["themes"]),
+            -1,
+            a1,
+            a2,
+            (date_obj.year - 2023) * 12 + date_obj.month - 1,
+            flags,
+        ]
+        for col, value in zip(COLUMNS, row):
+            points[col].append(value)
+        detail = {
+            k: p[k]
+            for k in (
+                "id",
+                "title",
+                "authors",
+                "venue",
+                "date",
+                "links",
+                "sources",
+                "cites_anchors",
+                "cited_by_anchors",
+                "contexts",
+            )
+        }
+        detail.update(
+            abstract=p["arxiv_abstract"] or None,
+            abstract_source="arXiv" if p["arxiv_abstract"] else None,
+            judgement=None,
+            card=None,
+            closest=nearest,
+            depth=s["depth"],
+            themes=s["themes"],
+        )
+        by_shard[shard(key)].append(detail)
+        ak = anchors[a1]["key"]
+        beam[ak].append(p)
+        for k in p["cites_anchors"]:
+            citing[k].append(key)
+        if p["new"]:
+            new[ak].append(key)
+    write_json(site / "points.json", points)
+    for bucket, entries in by_shard.items():
+        write_json(site / "papers" / (bucket + ".json"), {p["id"]: p for p in entries})
+    coverage = {}
+    for p in papers:
+        for source in p["sources"]:
+            month = p["date"][:7]
+            counts = coverage.setdefault(source, {})
+            counts[month] = counts.get(month, 0) + 1
+    recent = sorted(
+        (p for p in selected if p["new"] and p["score"]["ring"] < 2),
+        key=lambda p: (p["date"], p["id"]),
+        reverse=True,
+    )
+    write_json(site / "today.json", dict(groups=dict(new), brief_en=None, brief_zh=None))
+    for zh in (False, True):
+        suffix = ".zh.xml" if zh else ".xml"
+        feed(site / ("feed" + suffix), cfg, "超透镜" if zh else "Hyperlens", recent, now, zh)
+        for a in anchors:
+            key = a["key"]
+            entries = [p for p in recent if anchors[p["score"]["closest"][0]["index"]]["key"] == key]
+            feed(site / "feeds" / (key + suffix), cfg, key, entries, now, zh)
+    for a in anchors:
+        key = a["key"]
+        ranked = sorted(beam[key], key=lambda p: (p["score"]["depth"], p["id"]))
+        write_json(
+            site / "works" / (key + ".json"),
+            dict(
+                key=key,
+                beam=len(ranked),
+                core=sum(p["score"]["ring"] == 0 for p in ranked),
+                citing=citing[key],
+                closest_new=[p["id"] for p in ranked if p["new"]],
+                venues=dict(Counter(p["venue"] for p in ranked if p["venue"])),
+            ),
+        )
+    write_json(site / "people.json", dict(available=False, people=[]))
+    write_json(site / "fronts.json", dict(available=False, directions=[], white_space=None))
+    write_json(
+        site / "meta.json",
+        dict(
+            updated_at=now,
+            window={"start": start, "end": end},
+            counts=dict(
+                candidates=len(papers), field=len(selected), judged=0, new=sum(map(len, new.values()))
+            ),
+            model=cfg["embedding"]["model"],
+            revision=REVISION,
+            prompt_version=cfg["llm"]["prompt_version"],
+            coverage=coverage,
+            collection=report,
+            audit=None,
+        ),
+    )
+
+
+def validate(site, minimum=0):
+    def read(path):
+        return json.loads((site / path).read_text())
+
+    meta, lens, pts = (read(p + ".json") for p in ("meta", "lens", "points"))
+    ids = pts["id"]
+    if (
+        set(pts) != set(COLUMNS)
+        or len(set(ids)) != len(ids)
+        or any(len(v) != len(ids) for v in pts.values())
+    ):
+        raise ValueError("Unequal columns or duplicate point IDs")
+    if len(ids) < minimum or meta["counts"]["field"] != len(ids):
+        raise ValueError(f"Expected at least {minimum} points and consistent counts, found {len(ids)}")
+    anchors, themes = lens["anchors"], lens["themes"]
+    articles = {}
+    theme_order = [t["id"] for t in themes]
+    for path in (site / "papers").glob("*.json"):
+        for k, p in read(path).items():
+            if shard(k) != path.stem or p["id"] != k or not p["title"] or not p["links"]:
+                raise ValueError(f"Invalid paper shard or missing identity: {k}")
+            if p["abstract"] and (p["abstract_source"] != "arXiv" or not p["links"].get("arxiv")):
+                raise ValueError("Unexpected public abstract provenance")
+            articles[k] = p
+    if set(articles) != set(ids):
+        raise ValueError("Paper shards and point IDs differ")
+    for i, k in enumerate(ids):
+        p = articles[k]
+        issued = date.fromisoformat(p["date"])
+        if not all(type(pts[c][i]) is int for c in COLUMNS if c != "id"):
+            raise ValueError("Non-integer point coordinate or category")
+        if pts["month"][i] != 12 * (issued.year - 2023) + issued.month - 1:
+            raise ValueError("Inconsistent publication month")
+        if pts["themes"][i] != sum(1 << theme_order.index(t) for t in set(p["themes"])):
+            raise ValueError("Inconsistent theme mask")
+        if [pts["a1"][i], pts["a2"][i]] != [c["index"] for c in p["closest"][:2]]:
+            raise ValueError("Inconsistent closest anchors")
+        if (
+            not 0 <= p["depth"] <= 1
+            or pts["ring"][i] != sum(p["depth"] >= cut for cut in lens["ring_cuts"])
+            or bool(pts["flags"][i] & 4) != bool(p["cites_anchors"])
+        ):
+            raise ValueError("Inconsistent ring or citation flag")
+        r = math.hypot(pts["x"][i], pts["y"][i])
+        if not lens["geometry"]["lens_radius"] < r <= lens["geometry"]["field_radius"] + 1:
+            raise ValueError("Point outside field")
+        if (
+            not 0 < pts["themes"][i] < 2 ** len(themes)
+            or not 0 <= pts["a1"][i] < len(anchors)
+            or not 0 <= pts["a2"][i] < len(anchors)
+        ):
+            raise ValueError("Invalid theme mask or anchor")
+        if (
+            pts["ring"][i] not in (0, 1, 2)
+            or not meta["window"]["start"] <= p["date"] <= meta["window"]["end"]
+        ):
+            raise ValueError("Invalid ring or date")
+    groups = read("today.json")["groups"]
+    new_ids = {k for i, k in enumerate(ids) if pts["flags"][i] & 2}
+    if {k for v in groups.values() for k in v} != new_ids or meta["counts"]["new"] != len(new_ids):
+        raise ValueError("Inconsistent discovery counts")
+    for a in anchors:
+        key = a["key"]
+        if read("works/" + key + ".json")["key"] != key:
+            raise ValueError("Missing work dossier")
+        for suffix in (".xml", ".zh.xml"):
+            if ET.parse(site / "feeds" / (key + suffix)).getroot().tag != f"{{{ATOM}}}feed":
+                raise ValueError("Invalid work feed")
+    for name in ("people", "fronts"):
+        read(name + ".json")
+    for name in ("feed.xml", "feed.zh.xml"):
+        ET.parse(site / name)
+    transfer = sum(
+        len(gzip.compress((site / (name + ".json")).read_bytes()))
+        for name in ("meta", "lens", "today", "points")
+    )
+    if transfer > 2_000_000:
+        raise ValueError("First render exceeds 2 MB")
+    return dict(points=len(ids), shards=len({shard(k) for k in ids}), first_render_gzip_bytes=transfer)

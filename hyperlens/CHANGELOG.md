@@ -7,3 +7,11 @@ title-and-abstract SPECTER embeddings, including the three abstracts supplied by
 the author. Recorded the owner's OpenAlex profile, five co-author profiles and
 Crossref ISSNs for eleven journals. The initial exemplar proposal records the
 citing anchors for each entry. The original handoff is under `docs/`.
+
+## M1 · 2026-12-09
+
+Built the seven-day public metadata collectors, version resolution, theme gates,
+deterministic map geometry and Section 7 data bundle. The initial window covers
+2–8 December 2026 UTC. It uses the official arXiv OAI endpoint and records
+coverage by source. The local build retains rejected candidates for later audit,
+checks all paper shards and only switches to a snapshot after validation.
