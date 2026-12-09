@@ -26,7 +26,8 @@ parser.add_argument("--assess-only", action="store_true", help="Defer reading gu
 args = parser.parse_args()
 root = args.root.resolve()
 sys.path.insert(0, str(root / "src"))
-from hyperlens.enrich import enrich, load_notes, rebuild
+from hyperlens.build import guide_cutoff
+from hyperlens.enrich import eligible_for_guide, enrich, load_notes, rebuild
 from hyperlens.transport import save
 
 repo = "zgj19stat/zgj19stat.github.io"
@@ -75,6 +76,18 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         sys.exit(0)
+    cfg = yaml.safe_load((root / "lens.yaml").read_text())
+    watch = args.scheduled and not args.stage_only and not args.assess_only
+    cursor = state / ("last-collection-" + args.backend + ".json")
+    if watch and cursor.is_file() and not (state / "pending-deploy").exists():
+        prior = json.loads(cursor.read_bytes())
+        remote = subprocess.check_output(
+            ["gh", "api", f"repos/{repo}/git/ref/heads/hyperlens-data", "--jq", ".object.sha"],
+            text=True,
+        ).strip()
+        if remote == prior["revision"] and time.time() < prior["check_after"]:
+            print("No new collection and no assessment retry due.", flush=True)
+            sys.exit(0)
     data = args.checkout or Path(tmp) / "data"
     if not args.checkout:
         subprocess.run(
@@ -103,9 +116,9 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             released.get("reasoning_effort") == "xhigh"
             and "judge" in released["daily_calls"]
             and released["daily_calls"]["judge"] is None
+            and released.get("poll_minutes") == cfg["llm"]["backends"]["codex"].get("poll_minutes")
         )
     base = git(data, "rev-parse", "HEAD")
-    cfg = yaml.safe_load((root / "lens.yaml").read_text())
     version = cfg["llm"]["prompt_version"]
     cache = state / ("pending-" + args.backend + ".json")
     ledger = data / "state/enrichment.json"
@@ -206,3 +219,16 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         )
         (state / "pending-deploy").unlink()
     cache.unlink(missing_ok=True)
+    if watch:
+        meta = json.loads((data / "site/meta.json").read_bytes())
+        records = json.loads((data / "state/records.json").read_bytes())
+        notes = load_notes(data)
+        cutoff = guide_cutoff(meta["window"]["end"])
+        pending = meta["counts"]["screened"] < meta["counts"]["screening_pool"] or any(
+            eligible_for_guide(p, notes["papers"].get(p["id"], {}), cutoff)
+            for p in records
+            if p["score"]["included"]
+        )
+        delay = 3600 if pending else 86400
+        revision = sha if tree != git(data, "rev-parse", base + "^{tree}") else base
+        save(cursor, json.dumps(dict(revision=revision, check_after=time.time() + delay)).encode())

@@ -73,6 +73,9 @@ config = dict(
     StandardOutPath=str(state / "worker.log"),
     StandardErrorPath=str(state / "worker.err"),
 )
+if settings.get("poll_minutes"):
+    config["RunAtLoad"] = True
+    config["StartInterval"] = settings["poll_minutes"] * 60
 plist.write_bytes(plistlib.dumps(config))
 domain = "gui/" + str(os.getuid())
 subprocess.run(["launchctl", "bootout", domain + "/" + name], capture_output=True)
