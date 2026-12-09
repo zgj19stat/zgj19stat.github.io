@@ -1,0 +1,161 @@
+import pytest
+from hyperlens.enrich import materialize, valid_result
+from hyperlens.llm import base
+
+
+def test_response_rejects_duplicate_ids_and_invented_sources():
+    schema = base.schemas(["mas"], ["WHOA"])
+    j = dict(
+        id="a",
+        grade=2,
+        themes=["mas"],
+        closest_anchor="WHOA",
+        relation="complements",
+        why_en="Both study coordination.",
+        why_zh="都研究协作。",
+        contribution="method",
+    )
+    value = dict(items=[j, j])
+    base.check(value, schema["judge"])
+    with pytest.raises(ValueError, match="IDs"):
+        valid_result("judge", value, {"papers": [{"id": "a"}]})
+    fields = dict.fromkeys([*base.FIELDS, "read_first"], "Discussion")
+    card = dict(
+        en=fields,
+        zh=fields,
+        source=dict.fromkeys(base.FIELDS, "fulltext"),
+        models_used=[],
+        code_url="",
+        data_urls=[],
+    )
+    with pytest.raises(ValueError, match="abstract only"):
+        valid_result("card", card, {"paper": {"source": "abstract", "abstract": "summary"}})
+    with pytest.raises(ValueError, match="unsupported"):
+        valid_result(
+            "brief",
+            {"sentences": [dict(ids=["b"], en="B", zh="乙")]},
+            {"papers": [{"id": "a"}]},
+        )
+
+
+def test_relevance_grades_only_apply_to_matching_evidence():
+    cfg = {"scoring": {"ring_cuts": [0.27, 0.57]}, "llm": {"prompt_version": 1}}
+    notes = {
+        "papers": {
+            "a": {
+                "embedding": "v",
+                "version": 1,
+                "judge": {"grade": 2, "themes": ["mas"]},
+            }
+        }
+    }
+    p = {
+        "id": "a",
+        "embedding": "v",
+        "score": {"included": True, "depth": 0.05, "ring": 0, "themes": ["mas"]},
+        "cites_anchors": [],
+        "cited_by_anchors": [],
+    }
+    assert materialize([p], notes, cfg)[0]["score"]["ring"] == 1
+    assert p["score"]["ring"] == 0
+    assert materialize([dict(p, embedding="new")], notes, cfg)[0].get("judgement") is None
+    assert materialize([dict(p, cites_anchors=["WHOA"])], notes, cfg)[0]["score"]["ring"] == 0
+    notes["papers"]["a"]["judge"]["grade"] = 0
+    assert not materialize([p], notes, cfg)[0]["score"]["included"]
+
+
+def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, monkeypatch):
+    import json
+    import shutil
+    from hyperlens.build import build, write_json
+    from hyperlens.enrich import enrich, load_notes
+    from hyperlens.llm import sources
+    from test_m1 import fixture, ROOT
+
+    cfg, themes, anchors, papers, thresholds = fixture()
+    root, store = tmp_path / "hyperlens", tmp_path / "stage"
+    (root / "docs/prompts").mkdir(parents=True)
+    for name in ("lens.yaml", "docs/prompts/style-zh.md"):
+        shutil.copyfile(ROOT / name, root / name)
+    write_json(root / ".state/catalog.json", {"anchors": anchors})
+    for p in papers:
+        p.update(embedding="test-" + p["id"], abstract="Fixture evidence")
+    write_json(store / "state/records.json", papers)
+    build(
+        store / "site",
+        cfg,
+        themes,
+        anchors,
+        papers,
+        "2026-12-02",
+        "2026-12-08",
+        "2026-12-09T00:00:00Z",
+        dict(thresholds=thresholds),
+    )
+    monkeypatch.setattr(
+        sources, "source_for", lambda p, full: dict(source="abstract", url="", abstract=p["abstract"])
+    )
+    calls = []
+
+    def worker(backend, task, prompt, schema, model):
+        calls.append(task)
+        payload = json.loads(prompt.split("\nINPUT\n")[-1])
+        if task == "judge":
+            return dict(
+                items=[
+                    dict(
+                        id=p["id"],
+                        grade=2,
+                        closest_anchor=anchors[0]["key"],
+                        themes=[next(iter(themes))],
+                        relation="complements",
+                        contribution="method",
+                        why_en="The methods overlap.",
+                        why_zh="方法相近。",
+                    )
+                    for p in payload["papers"]
+                ]
+            )
+        if task == "card" and calls.count("card") == 1:
+            return {}
+        if task == "card":
+            fields = dict.fromkeys([*base.FIELDS, "read_first"], "Reading note")
+            return dict(
+                en=fields,
+                zh=fields,
+                source=dict.fromkeys(base.FIELDS, "abstract"),
+                models_used=[],
+                code_url="",
+                data_urls=[],
+            )
+        return dict(sentences=[dict(ids=[payload["papers"][0]["id"]], en="New paper.", zh="新论文。")])
+
+    checkpoint = tmp_path / "resume.json"
+    enrich(root, store, "codex", runner=worker, checkpoint=checkpoint)
+    assert json.loads((store / "site/meta.json").read_bytes())["counts"]["cards"] == 1
+    enrich(root, store, "codex", runner=worker, checkpoint=checkpoint)
+    assert json.loads((store / "site/meta.json").read_bytes())["counts"]["cards"] == 2
+    before = calls.copy()
+    enrich(root, store, "codex", runner=worker, checkpoint=checkpoint)
+    assert calls == before and calls.count("judge") == 1 and calls.count("brief") == 1
+    assert load_notes(store) == json.loads(checkpoint.read_bytes())
+
+
+def test_optional_claude_requires_structured_output(monkeypatch):
+    from types import SimpleNamespace
+
+    def respond(stdout, code=0):
+        def stub(cmd, **kwargs):
+            assert "--json-schema" in cmd and "--tools" in cmd and "--bare" not in cmd
+            return SimpleNamespace(stdout=stdout, stderr="", returncode=code)
+
+        monkeypatch.setattr(base.subprocess, "run", stub)
+
+    respond('{"structured_output":{"items":[]}}')
+    assert base.run("claude_code", "judge", "Test paper", {}, "haiku") == {"items": []}
+    respond('{"result":"unstructured"}')
+    with pytest.raises(KeyError):
+        base.run("claude_code", "judge", "Test paper", {}, "haiku")
+    respond("rate limit", 1)
+    with pytest.raises(RuntimeError, match="usage limit"):
+        base.run("claude_code", "judge", "Test paper", {}, "haiku")

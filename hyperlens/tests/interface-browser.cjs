@@ -140,7 +140,9 @@ async function audit(page, state) {
         await slider.focus();
         await slider.press("Home");
         await settled(page);
-        assert.equal(await page.locator(".hl-paper").count(), 0);
+        const firstCount = await page.locator(".hl-status").innerText();
+        assert.ok(!firstCount.match(/· 0 (papers|篇)/), "Playback starts with real papers");
+        assert.ok(await page.locator(".hl-month").innerText());
         await page.locator(".hl-play").click();
         await page.waitForFunction(() => Number(document.querySelector("#hl-month").value) > 0);
         await page.locator(".hl-play").click();

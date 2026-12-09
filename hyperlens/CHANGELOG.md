@@ -31,3 +31,12 @@ work. The daily workflow resumes from the public data branch, keeps historical
 papers and identity links, and replaces its single root commit after validation.
 The Pages build adds the data snapshot to the Jekyll output. Deployment follows
 the publishing source selected by the owner.
+
+## M4 · 2026-12-09
+
+Added bilingual relevance judgements, evidence-labelled reading guides, a daily
+brief and feed summaries. The 2–8 December preview processed the five initial
+core papers with Codex using full text. Collection, per-paper judgements, guides,
+and the two subscription workers have distinct counts and responsibilities.
+Playback follows the dates present in the snapshot. Historical backfill, fronts,
+reading lists and week-long operations validation belong to M5 and M6.

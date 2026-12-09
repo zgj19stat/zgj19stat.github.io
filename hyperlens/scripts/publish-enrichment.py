@@ -1,0 +1,151 @@
+"""Publish a staged update with an explicit lease, preserving a concurrent harvest."""
+
+import argparse
+import fcntl
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+
+import yaml
+from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--root", type=Path, required=True)
+parser.add_argument("--backend", required=True, choices=["codex", "claude_code"])
+parser.add_argument("--checkout", type=Path, help="Actions' authenticated data checkout")
+args = parser.parse_args()
+root = args.root.resolve()
+sys.path.insert(0, str(root / "src"))
+from hyperlens.enrich import enrich, load_notes, rebuild
+from hyperlens.transport import save
+
+repo = "zgj19stat/zgj19stat.github.io"
+state = Path(os.environ.get("HYPERLENS_WORKER_STATE", Path.home() / ".local/state/hyperlens"))
+state.mkdir(parents=True, exist_ok=True)
+
+
+def git(folder, *argv):
+    return subprocess.check_output(["git", "-C", str(folder), *argv], text=True).strip()
+
+
+def combine(current, added, version):
+    # A retry merges independent backend receipts into the latest canonical state.
+    current["cache"].update(added.get("cache", {}))
+    for key, item in added.get("papers", {}).items():
+        if item.get("version") != version or not item.get("judge"):
+            continue
+        old = current["papers"].get(key)
+        if not old or old.get("version") != version or old.get("embedding") != item.get("embedding"):
+            current["papers"][key] = item
+        elif not old.get("judge"):
+            old.update(item)
+        elif item.get("card") and not old.get("card") and item["judge"] == old["judge"]:
+            old["card"] = item["card"]
+    for day, per_backend in added.get("calls", {}).items():
+        for backend, counts in per_backend.items():
+            record = current["calls"].setdefault(day, {}).setdefault(backend, {})
+            for task, count in counts.items():
+                record[task] = max(record.get(task, 0), count)
+    for day, brief in added.get("briefs", {}).items():
+        current["briefs"].setdefault(day, brief)
+    return current
+
+
+with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as tmp:
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        sys.exit(0)
+    data = args.checkout or Path(tmp) / "data"
+    if not args.checkout:
+        subprocess.run(
+            [
+                "gh",
+                "repo",
+                "clone",
+                repo,
+                str(data),
+                "--",
+                "--branch",
+                "hyperlens-data",
+                "--single-branch",
+                "--depth",
+                "1",
+            ],
+            check=True,
+        )
+    base = git(data, "rev-parse", "HEAD")
+    version = yaml.safe_load((root / "lens.yaml").read_text())["llm"]["prompt_version"]
+    cache = state / ("pending-" + args.backend + ".json")
+    ledger = data / "state/enrichment.json"
+    if cache.is_file():
+        notes = combine(load_notes(data), json.loads(cache.read_bytes()), version)
+        save(ledger, json.dumps(notes, ensure_ascii=False).encode())
+    try:
+        enrich(root, data, args.backend, checkpoint=cache)
+    finally:
+        if ledger.exists():
+            save(cache, ledger.read_bytes())
+    if not cache.exists():
+        sys.exit(0)
+    added = json.loads(cache.read_bytes())
+    for attempt in range(3):
+        if attempt:
+            git(data, "fetch", "--depth=1", "origin", "refs/heads/hyperlens-data")
+            base = git(data, "rev-parse", "FETCH_HEAD")
+            # data is an isolated, disposable staging checkout.
+            git(data, "checkout", "--detach", "--force", base)
+            notes = combine(load_notes(data), added, version)
+            save(ledger, json.dumps(notes, ensure_ascii=False).encode())
+            rebuild(root, data, notes)
+        git(data, "add", "--", "site", "state")
+        tree = git(data, "write-tree")
+        if tree == git(data, "rev-parse", base + "^{tree}"):
+            break
+        sha = git(
+            data,
+            "-c",
+            "user.name=Hyperlens",
+            "-c",
+            "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+            "commit-tree",
+            tree,
+            "-m",
+            "Hyperlens bilingual reading guides",
+        )
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(data),
+                "push",
+                "--force-with-lease=refs/heads/hyperlens-data:" + base,
+                "origin",
+                sha + ":refs/heads/hyperlens-data",
+            ]
+        )
+        if not result.returncode:
+            break
+        time.sleep(2)
+    else:
+        sys.exit("Could not publish with lease. Pending results retained.")
+    if args.backend == "codex" and tree != git(data, "rev-parse", base + "^{tree}"):
+        save(state / "pending-deploy", sha.encode())
+    if args.backend == "codex" and (state / "pending-deploy").exists():
+        subprocess.run(
+            [
+                "gh",
+                "api",
+                "--method",
+                "POST",
+                f"repos/{repo}/dispatches",
+                "-f",
+                "event_type=hyperlens-updated",
+            ],
+            check=True,
+        )
+        (state / "pending-deploy").unlink()
+    cache.unlink(missing_ok=True)

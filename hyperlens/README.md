@@ -143,3 +143,39 @@ Then run **Hyperlens Pages → Run workflow** on master. The deploy job reads th
 actual Pages mode on each build and runs only in Actions mode. To roll back,
 select **Deploy from a branch → master → /(root)**. Two successive scheduled
 harvests with successful live deployments complete the M3 acceptance check.
+
+### Paper assessment and reading guides (M4)
+
+Each paper has a SPECTER score. The footer counts papers in the field, AI relevance
+assessments and reading guides separately. The reader processes the initial core
+first. Grades 1–3 update the ring, grade 0 removes the candidate from the display,
+and an included paper with a verified direct citation stays in the core. The closest
+SPECTER work and the work named by the reader are displayed separately.
+
+Each guide contains a bilingual comparison with a personal work, a reading
+suggestion and six short fields with evidence labels. The worker reads arXiv HTML
+or PDF when possible. Abstract-only guides are labelled. The daily brief links to
+the papers behind each sentence. Judgement reasons also appear in the Atom feeds.
+
+For a local preview, use a disposable copy of the data branch and run from
+the hyperlens directory in the project Python environment:
+
+```sh
+python -m hyperlens.enrich --root . --data /path/to/staging-data --backend codex --core-only
+python -m hyperlens validate-site /path/to/staging-data/site
+```
+
+The production collection remains at **10:16 Singapore time**. After deployment,
+install the local reader from a persistent checkout of the released source with
+`python scripts/install-worker.py` on the owner's Mac (local time set to Singapore).
+It uses the logged-in Codex and GitHub CLIs at 11:47. launchd catches up after sleep.
+The optional Claude workflow checks the repository secret after a successful
+collection and skips its worker when absent. Both use the configured daily call
+limits and validate structured output before publication. Public state contains
+the generated results and receipts. Raw full text, prompts and publisher
+abstracts fetched for the reading pass stay out of the data branch.
+
+Playback opens at the latest real date. A short collection window and busy months
+replay by observed publication day. Sparse historical months each get one stop.
+Past snapshots without days show only the months present. With a single stop the
+date is shown on its own.

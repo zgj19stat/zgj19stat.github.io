@@ -33,7 +33,8 @@ def shard(key):
 def feed(path, cfg, label, entries, now, zh):
     ET.register_namespace("", ATOM)
     root = ET.Element(
-        f"{{{ATOM}}}feed", {"{http://www.w3.org/XML/1998/namespace}lang": "zh" if zh else "en"}
+        f"{{{ATOM}}}feed",
+        {"{http://www.w3.org/XML/1998/namespace}lang": "zh" if zh else "en"},
     )
 
     def tag(parent, name, text=None, **attr):
@@ -59,17 +60,22 @@ def feed(path, cfg, label, entries, now, zh):
         tag(item, "id", url)
         tag(item, "title", p["title"])
         tag(item, "link", href=url)
+        if p.get("judgement"):
+            tag(item, "summary", p["judgement"]["why_zh" if zh else "why_en"])
         tag(item, "updated", now)
         tag(item, "published", p["date"] + "T00:00:00Z")
     path.parent.mkdir(exist_ok=True, parents=True)
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
-def build(site, cfg, themes, anchors, papers, start, end, now, report):
+def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=None):
     theme_ids = list(themes)
     geom = layout(anchors, theme_ids, cfg["geometry"])
     public_anchors = [
-        {**{k: a[k] for k in ("key", "short", "title", "themes", "status", "links", "venue")}, **g}
+        {
+            **{k: a[k] for k in ("key", "short", "title", "themes", "status", "links", "venue")},
+            **g,
+        }
         for a, g in zip(anchors, geom)
     ]
     write_json(
@@ -83,7 +89,7 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
         ),
     )
     selected = [p for p in papers if p["score"]["included"]]
-    points = {c: [] for c in COLUMNS + RANK_COLUMNS}
+    points = {c: [] for c in COLUMNS + RANK_COLUMNS + ["day"]}
     by_shard, beam, citing, new = (defaultdict(list) for _ in range(4))
     for p in selected:
         s, key = p["score"], p["id"]
@@ -106,6 +112,11 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
             theme_ids.index(s["themes"][0]),
             theme_ids.index(s["themes"][1]) if len(s["themes"]) > 1 else -1,
         ]
+        row.append(date_obj.day)
+        if p.get("card"):
+            row[COLUMNS.index("flags")] |= 16
+        if p.get("judgement"):
+            row[COLUMNS.index("flags")] |= 1
         for col, value in zip(points, row):
             points[col].append(value)
         detail = {
@@ -127,8 +138,8 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
             arxiv_first=p.get("arxiv_first"),
             abstract=p["arxiv_abstract"] or None,
             abstract_source="arXiv" if p["arxiv_abstract"] else None,
-            judgement=None,
-            card=None,
+            judgement=p.get("judgement"),
+            card=p.get("card"),
             closest=nearest,
             depth=s["depth"],
             themes=s["themes"],
@@ -154,10 +165,28 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
         key=lambda p: (p["date"], p["id"]),
         reverse=True,
     )
-    write_json(site / "today.json", dict(groups=dict(new), brief_en=None, brief_zh=None))
+    sentences = (brief or {}).get("sentences", [])
+    new_ids = {uid for group in new.values() for uid in group}
+    sentences = [s for s in sentences if set(s["ids"]) <= new_ids]
+    write_json(
+        site / "today.json",
+        dict(
+            groups=dict(new),
+            sentences=sentences,
+            brief_en=" ".join(s["en"] for s in sentences) or None,
+            brief_zh="".join(s["zh"] for s in sentences) or None,
+        ),
+    )
     for zh in (False, True):
         suffix = ".zh.xml" if zh else ".xml"
-        feed(site / ("feed" + suffix), cfg, "超透镜" if zh else "Hyperlens", recent, now, zh)
+        feed(
+            site / ("feed" + suffix),
+            cfg,
+            "超透镜" if zh else "Hyperlens",
+            recent,
+            now,
+            zh,
+        )
         for a in anchors:
             key = a["key"]
             entries = [p for p in recent if anchors[p["score"]["closest"][0]["index"]]["key"] == key]
@@ -184,7 +213,11 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
             updated_at=now,
             window={"start": start, "end": end},
             counts=dict(
-                candidates=len(papers), field=len(selected), judged=0, new=sum(map(len, new.values()))
+                candidates=len(papers),
+                field=len(selected),
+                judged=sum(bool(p.get("judgement")) for p in selected),
+                cards=sum(bool(p.get("card")) for p in selected),
+                new=sum(map(len, new.values())),
             ),
             model=cfg["embedding"]["model"],
             revision=REVISION,
@@ -203,7 +236,7 @@ def validate(site, minimum=0):
     meta, lens, pts = (read(p + ".json") for p in ("meta", "lens", "points"))
     ids = pts["id"]
     if (
-        set(pts) not in (set(COLUMNS), set(COLUMNS + RANK_COLUMNS))
+        set(pts) - {"day"} not in (set(COLUMNS), set(COLUMNS + RANK_COLUMNS))
         or len(set(ids)) != len(ids)
         or any(len(v) != len(ids) for v in pts.values())
     ):
@@ -235,6 +268,12 @@ def validate(site, minimum=0):
         issued = date.fromisoformat(p["date"])
         if not all(type(pts[c][i]) is int for c in pts if c != "id"):
             raise ValueError("Non-integer point coordinate or category")
+        if "day" in pts and pts["day"][i] != issued.day:
+            raise ValueError("Inconsistent publication day")
+        if bool(pts["flags"][i] & 16) != bool(p["card"]) or (p["card"] and not p["judgement"]):
+            raise ValueError("Inconsistent reading guide flag")
+        if bool(pts["flags"][i] & 1) != bool(p["judgement"]):
+            raise ValueError("Inconsistent judgement flag")
         if pts["month"][i] != 12 * (issued.year - 2023) + issued.month - 1:
             raise ValueError("Inconsistent publication month")
         if pts["themes"][i] != sum(1 << theme_order.index(t) for t in set(p["themes"])):
@@ -265,6 +304,10 @@ def validate(site, minimum=0):
             or not meta["window"]["start"] <= p["date"] <= meta["window"]["end"]
         ):
             raise ValueError("Invalid ring or date")
+    if meta["counts"]["judged"] != sum(bool(p["judgement"]) for p in articles.values()) or meta["counts"].get(
+        "cards", 0
+    ) != sum(bool(p["card"]) for p in articles.values()):
+        raise ValueError("Inconsistent AI coverage")
     groups = read("today.json")["groups"]
     new_ids = {k for i, k in enumerate(ids) if pts["flags"][i] & 2}
     if {k for v in groups.values() for k in v} != new_ids or meta["counts"]["new"] != len(new_ids):
@@ -286,4 +329,8 @@ def validate(site, minimum=0):
     )
     if transfer > 2_000_000:
         raise ValueError("First render exceeds 2 MB")
-    return dict(points=len(ids), shards=len({shard(k) for k in ids}), first_render_gzip_bytes=transfer)
+    return dict(
+        points=len(ids),
+        shards=len({shard(k) for k in ids}),
+        first_render_gzip_bytes=transfer,
+    )
