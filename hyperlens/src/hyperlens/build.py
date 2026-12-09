@@ -202,7 +202,7 @@ def build(
         feed(
             site / ("feed" + suffix),
             cfg,
-            "超透镜" if zh else "Hyperlens",
+            cfg["site"]["languages"]["zh" if zh else "en"]["title"],
             recent,
             now,
             zh,
