@@ -51,6 +51,21 @@ jobs:
           python -m pip install 'pytest>=7,<10' 'requests>=2.31,<3' 'PyYAML>=6,<7' 'numpy>=1.24,<3'
           python -m pytest -q
 
+      - name: Check out public snapshot for Pages packaging test
+        uses: actions/checkout@v4
+        with:
+          ref: hyperlens-data
+          path: _hyperlens_snapshot
+          persist-credentials: false
+      - name: Test the same packaging step used after the Jekyll container
+        env:
+          PYTHONPATH: hyperlens/src
+        run: |
+          candidate="$RUNNER_TEMP/assembled-pages"
+          sh hyperlens/scripts/stage-site.sh _site _hyperlens_snapshot/site "$candidate"
+          cmp _site/index.html "$candidate/index.html"
+          python -m hyperlens validate-site "$candidate/hyperlens/data" --min-points 1
+
       - name: Check interactive JavaScript
         run: |
           node --check assets/js/research-hypergraph.js
