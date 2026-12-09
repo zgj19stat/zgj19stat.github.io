@@ -1,6 +1,7 @@
 {% include base_path %}
 
-<!-- start custom head snippets -->
+<!-- start custom head snippets -->{% if page.translation_key == 'hyperlens' %}
+<link rel="stylesheet" href="{{ '/assets/hyperlens/hyperlens.css' | relative_url }}">{% endif %}
 <link rel="stylesheet" href="{{ base_path }}/assets/css/bilingual.css">
 
 <link rel="icon" href="{{ base_path }}/images/favicon.ico">

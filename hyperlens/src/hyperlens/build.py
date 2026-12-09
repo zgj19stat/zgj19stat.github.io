@@ -14,6 +14,7 @@ from .collect.identity import alias, arxiv_month
 from .place import layout, position
 
 COLUMNS = ["id", "x", "y", "ring", "themes", "dir", "a1", "a2", "month", "flags"]
+RANK_COLUMNS = ["theme1", "theme2"]
 ATOM = "http://www.w3.org/2005/Atom"
 
 
@@ -82,7 +83,7 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
         ),
     )
     selected = [p for p in papers if p["score"]["included"]]
-    points = {c: [] for c in COLUMNS}
+    points = {c: [] for c in COLUMNS + RANK_COLUMNS}
     by_shard, beam, citing, new = (defaultdict(list) for _ in range(4))
     for p in selected:
         s, key = p["score"], p["id"]
@@ -102,8 +103,10 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
             a2,
             (date_obj.year - 2023) * 12 + date_obj.month - 1,
             flags,
+            theme_ids.index(s["themes"][0]),
+            theme_ids.index(s["themes"][1]) if len(s["themes"]) > 1 else -1,
         ]
-        for col, value in zip(COLUMNS, row):
+        for col, value in zip(points, row):
             points[col].append(value)
         detail = {
             k: p[k]
@@ -200,7 +203,7 @@ def validate(site, minimum=0):
     meta, lens, pts = (read(p + ".json") for p in ("meta", "lens", "points"))
     ids = pts["id"]
     if (
-        set(pts) != set(COLUMNS)
+        set(pts) not in (set(COLUMNS), set(COLUMNS + RANK_COLUMNS))
         or len(set(ids)) != len(ids)
         or any(len(v) != len(ids) for v in pts.values())
     ):
@@ -211,7 +214,7 @@ def validate(site, minimum=0):
     articles = {}
     theme_order = [t["id"] for t in themes]
     for path in (site / "papers").glob("*.json"):
-        for k, p in read(path).items():
+        for k, p in read(path.relative_to(site)).items():
             if shard(k) != path.stem or p["id"] != k or not p["title"] or not p["links"]:
                 raise ValueError(f"Invalid paper shard or missing identity: {k}")
             if p["abstract"] and (p["abstract_source"] != "arXiv" or not p["links"].get("arxiv")):
@@ -230,12 +233,16 @@ def validate(site, minimum=0):
     for i, k in enumerate(ids):
         p = articles[k]
         issued = date.fromisoformat(p["date"])
-        if not all(type(pts[c][i]) is int for c in COLUMNS if c != "id"):
+        if not all(type(pts[c][i]) is int for c in pts if c != "id"):
             raise ValueError("Non-integer point coordinate or category")
         if pts["month"][i] != 12 * (issued.year - 2023) + issued.month - 1:
             raise ValueError("Inconsistent publication month")
         if pts["themes"][i] != sum(1 << theme_order.index(t) for t in set(p["themes"])):
             raise ValueError("Inconsistent theme mask")
+        if "theme1" in pts:
+            ranks = [theme_order.index(t) for t in p["themes"][:2]]
+            if [pts["theme1"][i], pts["theme2"][i]] != (ranks + [-1])[:2]:
+                raise ValueError("Inconsistent ranked themes")
         if [pts["a1"][i], pts["a2"][i]] != [c["index"] for c in p["closest"][:2]]:
             raise ValueError("Inconsistent closest anchors")
         if (

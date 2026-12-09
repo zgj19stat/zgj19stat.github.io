@@ -79,3 +79,35 @@ available in later milestones.
 With Playwright and its Chromium installed, run
 `node tests/browser-data.cjs .state/m1/current/site` to check shard lookups,
 anchor dossiers and localized feeds in both browser locales.
+
+## M2 · Local bilingual preview
+
+The English and Chinese pages live at `/hyperlens/` and `/cn/hyperlens/`.
+Both read the same snapshot from `/hyperlens/data/`. The compact map records
+`theme1` and `theme2` as zero-based indices in score order (−1 for a missing
+second theme). The full membership mask supports theme intersections. Older
+bundles can be opened using the theme mask in catalogue order.
+
+From the repository root, with the site gems installed and an M1 snapshot built:
+
+```sh
+preview_dir=$(mktemp -d)
+mkdir -p "$preview_dir/site/hyperlens/data"
+cp -R hyperlens/.state/m1/current/site/. "$preview_dir/site/hyperlens/data/"
+printf '%s\n' 'keep_files: ["hyperlens/data"]' 'url: "http://127.0.0.1:4000"' > "$preview_dir/local.yml"
+bundle exec jekyll serve --no-watch --host 127.0.0.1 --port 4000 \
+  --config "_config.yml,$preview_dir/local.yml" --destination "$preview_dir/site"
+```
+
+With Playwright and its Chromium installed, run this from a second terminal.
+The optional final argument is a directory for desktop screenshots.
+`PLAYWRIGHT_PACKAGE` can point to an existing Playwright installation.
+
+```sh
+node hyperlens/tests/interface-browser.cjs http://127.0.0.1:4000 /tmp/hyperlens-previews
+node --test hyperlens/tests/interface.test.mjs
+```
+
+The audit exercises both languages at 1360, 1024 and 390 CSS pixels, including
+all anchor dossiers, keyboard focus, sampled paper tooltips, paper modals,
+BibTeX downloads, theme intersections, zoom, playback and line endings.

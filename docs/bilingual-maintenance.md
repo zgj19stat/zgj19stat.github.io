@@ -36,3 +36,10 @@ approved baseline; update that check only when a new English CV is approved.
 Browser checks should include desktop and 320–600 px mobile layouts, the
 navigation menu, keyboard focus, paired-page switching with a paper hash,
 Timeline switching, map interactions, and a JavaScript-disabled visit.
+
+### Hyperlens
+
+The two Hyperlens pages use the `research-field` layout and share
+`/hyperlens/data/`. Keep interface text in `assets/hyperlens/i18n.js`. Paper
+titles, authors, venues and theme names use their original English wording.
+The snapshot and local browser audit are described in `hyperlens/README.md`.
