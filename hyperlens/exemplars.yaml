@@ -1,0 +1,301 @@
+transfer:
+- id: https://doi.org/10.1080/01621459.2022.2071278
+  title: Transfer Learning Under High-Dimensional Generalized Linear Models
+  source: auto
+  cited_by:
+  - STWGAN
+  - Transfer-Label-Noise
+  cosine: 0.91927
+- id: https://doi.org/10.1111/rssb.12479
+  title: 'Transfer Learning for High-Dimensional Linear Regression: Prediction, Estimation and Minimax Optimality'
+  source: auto
+  cited_by:
+  - STWGAN
+  - Transfer-Label-Noise
+  cosine: 0.86065
+- id: https://doi.org/10.1080/01621459.2022.2044333
+  title: Transfer Learning in Large-Scale Gaussian Graphical Models with False Discovery Rate Control
+  source: auto
+  cited_by:
+  - Transfer-Label-Noise
+  cosine: 0.89662
+- id: https://doi.org/10.48550/arxiv.2206.04277
+  title: On Hypothesis Transfer Learning of Functional Linear Models
+  source: auto
+  cited_by:
+  - STWGAN
+  cosine: 0.89449
+- id: https://doi.org/10.48550/arxiv.2406.13197
+  title: Representation Transfer Learning for Semiparametric Regression
+  source: auto
+  cited_by:
+  - STWGAN
+  cosine: 0.89321
+- id: https://doi.org/10.1109/cvpr52734.2025.02853
+  title: 'pFedMxF: Personalized Federated Class-incremental Learning with Mixture of Frequency Aggregation'
+  source: auto
+  cited_by:
+  - STSA
+  cosine: 0.87602
+- id: https://doi.org/10.1109/tnnls.2017.2699783
+  title: Multiclass Learning With Partially Corrupted Labels
+  source: auto
+  cited_by:
+  - Transfer-Label-Noise
+  cosine: 0.8718
+- id: https://www.semanticscholar.org/paper/c9f8fd88b20d0618682869af5461152b7fa4d074
+  title: Data-Free One-Shot Federated Learning Under Very High Statistical Heterogeneity
+  source: auto
+  cited_by:
+  - STSA
+  cosine: 0.87027
+multisource:
+- id: https://doi.org/10.1109/cvpr52688.2022.00993
+  title: Fine-tuning Global Model via Data-Free Knowledge Distillation for Non-IID Federated Learning
+  source: auto
+  cited_by:
+  - STSA
+  cosine: 0.85724
+- id: https://doi.org/10.1109/tip.2021.3112012
+  title: Domain Adaptive Ensemble Learning
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.83763
+- id: https://www.semanticscholar.org/paper/5ee26e44f27626311a95bef9954bc588034a8511
+  title: 'FedSSI: Rehearsal-Free Continual Federated Learning with Synergistic Synaptic Intelligence'
+  source: auto
+  cited_by:
+  - STSA
+  cosine: 0.82248
+- id: https://openalex.org/W7113551292
+  title: Heterogeneous Medical Data Integration with Multi-Source StyleGAN
+  source: auto
+  cited_by:
+  - STWGAN
+  cosine: 0.81315
+- id: https://doi.org/10.1111/rssb.12398
+  title: 'Anchor Regression: Heterogeneous Data Meet Causality'
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.80787
+- id: https://doi.org/10.1609/aaai.v32i1.11784
+  title: Wasserstein Distance Guided Representation Learning for Domain Adaptation
+  source: auto
+  cited_by:
+  - STWGAN
+  cosine: 0.79573
+- id: https://doi.org/10.48550/arxiv.2512.02533
+  title: 'PopSim: Social Network Simulation for Social Media Popularity Prediction'
+  source: auto
+  cited_by:
+  - STSA
+  cosine: 0.78766
+- id: https://doi.org/10.48550/arxiv.2307.04869
+  title: 'Fed-CPrompt: Contrastive Prompt for Rehearsal-Free Federated Continual Learning'
+  source: auto
+  cited_by:
+  - STSA
+  cosine: 0.75953
+generalization:
+- id: https://doi.org/10.48550/arxiv.2609.00829
+  title: 'HarnessEvolve: Learning from Reference Trajectories for Reliable Agent Self-Evolution'
+  source: auto
+  cited_by:
+  - CHASE
+  cosine: 0.86167
+- id: https://doi.org/10.48550/arxiv.2007.01434
+  title: In Search of Lost Domain Generalization
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.84976
+- id: https://doi.org/10.48550/arxiv.2411.03687
+  title: 'Beyond Model Adaptation at Test Time: A Survey'
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.84134
+- id: https://doi.org/10.52202/068431-1261
+  title: Probable Domain Generalization Via Quantile Risk Minimization
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.83027
+- id: https://doi.org/10.1109/cvpr52688.2022.00786
+  title: Towards Principled Disentanglement for Domain Generalization
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.82676
+- id: https://doi.org/10.1038/s42256-020-00257-z
+  title: Shortcut learning in deep neural networks
+  source: auto
+  cited_by:
+  - CHASE
+  cosine: 0.8213
+- id: https://doi.org/10.48550/arxiv.2106.06607
+  title: Invariance Principle Meets Information Bottleneck for Out-of-Distribution Generalization
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.8135
+- id: https://doi.org/10.48550/arxiv.2003.00688
+  title: Out-of-Distribution Generalization via Risk Extrapolation (REx)
+  source: auto
+  cited_by:
+  - LADDER
+  cosine: 0.8135
+mas:
+- id: https://doi.org/10.48550/arxiv.2609.26781
+  title: 'Agensh: Scaling Organizational Intelligence to 1,024 Agents'
+  source: auto
+  cited_by:
+  - AgentCue
+  - WHOA
+  cosine: 0.89257
+- id: https://doi.org/10.48550/arxiv.2607.10059
+  title: 'AgentAbstain: Do LLM Agents Know When Not to Act?'
+  source: auto
+  cited_by:
+  - WHOA
+  cosine: 0.93221
+- id: https://doi.org/10.48550/arxiv.2605.27922
+  title: 'Harness-Bench: Evaluating Agent Harnesses across Models and Realistic Workflows'
+  source: auto
+  cited_by:
+  - CHASE
+  cosine: 0.90695
+- id: https://doi.org/10.48550/arxiv.2604.25850
+  title: 'Agentic Harness Engineering: Observability-Driven Automatic Evolution of Coding-Agent Harnesses'
+  source: auto
+  cited_by:
+  - CHASE
+  cosine: 0.90303
+- id: https://doi.org/10.48550/arxiv.2608.23041
+  title: 'AutoSaddler: Automatic Harness Optimization with Durable Updates from Agent Execution Traces'
+  source: auto
+  cited_by:
+  - CHASE
+  cosine: 0.90252
+- id: https://doi.org/10.48550/arxiv.2606.18668
+  title: 'EARS: Explanatory Abstention for Reliable Sub-Agent Modeling in Large-scale Multi-Agent Systems'
+  source: auto
+  cited_by:
+  - WHOA
+  cosine: 0.90146
+- id: https://doi.org/10.48550/arxiv.2608.24804
+  title: 'StarHarness: Evolving Harnesses with Stratified Search for Enterprise Environments'
+  source: auto
+  cited_by:
+  - CHASE
+  cosine: 0.89227
+- id: https://doi.org/10.48550/arxiv.2608.27311
+  title: 'Verify Smarter, Evolve Further: Efficient Harness Evolution through Behavior-Aware Verification'
+  source: auto
+  cited_by:
+  - CHASE
+  cosine: 0.88832
+lsm:
+- id: https://openalex.org/W3007611469
+  title: Universal Latent Space Model Fitting for Large Networks with Edge Covariates
+  source: auto
+  cited_by:
+  - AgentCue
+  - FLSM
+  - MTFLSM
+  cosine: 0.8736
+- id: https://doi.org/10.1038/s41467-022-34714-7
+  title: Inference of hyperedges and overlapping communities in hypergraphs
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.90611
+- id: https://doi.org/10.48550/arxiv.2509.12028
+  title: Modeling Non-Uniform Hypergraphs Using Determinantal Point Processes
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.90342
+- id: https://doi.org/10.1002/sim.70125
+  title: 'Interconnections of Multimorbidity‐Related Clinical Outcomes: Analysis of Health Administrative Claims
+    Data With a Dynamic Network Approach'
+  source: auto
+  cited_by:
+  - MTFLSM
+  cosine: 0.89983
+- id: https://doi.org/10.1080/10618600.2024.2407465
+  title: A Latent Space Model for Weighted Keyword Co-Occurrence Networks with Applications in Knowledge Discovery
+    in Statistics
+  source: auto
+  cited_by:
+  - MTFLSM
+  cosine: 0.89965
+- id: https://doi.org/10.1214/18-ss121
+  title: A review of dynamic network models with latent variables
+  source: auto
+  cited_by:
+  - MTFLSM
+  cosine: 0.89947
+- id: https://doi.org/10.1080/10618600.2022.2164289
+  title: Latent Space Model for Higher-Order Networks and Generalized Tensor Decomposition
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.89901
+- id: https://doi.org/10.1126/sciadv.abh1303
+  title: 'Generative hypergraph clustering: From blockmodels to modularity'
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.89796
+hub:
+- id: https://doi.org/10.1126/sciadv.abh1303
+  title: 'Generative hypergraph clustering: From blockmodels to modularity'
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.90735
+- id: https://doi.org/10.1080/01621459.2021.1996378
+  title: Fast Network Community Detection With Profile-Pseudo Likelihood Methods
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.90681
+- id: https://doi.org/10.48550/arxiv.1909.06503
+  title: Community Detection for Hypergraph Networks via Regularized Tensor Power Iteration
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.90334
+- id: https://doi.org/10.1080/01621459.2021.2002157
+  title: Community Detection in General Hypergraph Via Graph Embedding
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.89974
+- id: https://doi.org/10.1126/sciadv.adg9159
+  title: Community detection in large hypergraphs
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.89501
+- id: https://doi.org/10.1016/j.csda.2024.107987
+  title: Spectral co-clustering in multi-layer directed networks
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.88648
+- id: https://doi.org/10.1080/01621459.2022.2035736
+  title: Optimal Estimation of the Number of Network Communities
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.88525
+- id: https://doi.org/10.1093/biomet/asae014
+  title: Network community detection using higher-order structures
+  source: auto
+  cited_by:
+  - FOLD
+  cosine: 0.88292

@@ -34,6 +34,23 @@ jobs:
       - name: Validate paired languages and unchanged research data
         run: python3 scripts/validate-bilingual.py _site
 
+      - name: Check that Hyperlens pipeline files stay outside the site
+        run: |
+          test ! -e _site/hyperlens/docs
+          test ! -e _site/hyperlens/abstracts
+          test ! -e _site/hyperlens/lens.yaml
+          test ! -e _site/hyperlens/src
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Test Hyperlens with offline fixtures
+        working-directory: hyperlens
+        run: |
+          python -m pip install 'pytest>=7,<10' 'requests>=2.31,<3' 'PyYAML>=6,<7' 'numpy>=1.24,<3'
+          python -m pytest -q
+
       - name: Check interactive JavaScript
         run: |
           node --check assets/js/research-hypergraph.js

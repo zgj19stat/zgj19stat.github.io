@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hyperlens · prototype</title>
+<style>
+:root{
+  --bg:#f7f8fa; --ink:#1c2733; --muted:#5f6b78; --line:#dde3ea; --card:#ffffff;
+  --sky0:#0d1628; --sky1:#070b14; --glass:rgba(255,255,255,.06); --hud:rgba(10,16,28,.72);
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px}
+header{max-width:1280px;margin:0 auto;padding:22px 20px 10px}
+header h1{margin:0;font-size:26px;letter-spacing:.2px}
+header p{margin:4px 0 0;color:var(--muted)}
+.badge{display:inline-block;margin-left:10px;padding:2px 8px;border-radius:999px;background:#fff4e5;color:#9a5b00;border:1px solid #f3d6a6;font-size:12px;vertical-align:middle}
+.layout{max-width:1280px;margin:0 auto;padding:8px 20px 28px;display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px}
+.viewport{position:relative;height:680px;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 50%,var(--sky0),var(--sky1) 70%);box-shadow:0 10px 30px rgba(12,20,35,.25)}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas:active{cursor:grabbing}
+.hud{position:absolute;color:#dfe7f1;font-size:12px}
+.hud.top{left:14px;right:14px;top:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{border:1px solid rgba(255,255,255,.18);background:var(--hud);color:#e8eef6;border-radius:999px;padding:4px 10px;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:6px;backdrop-filter:blur(4px)}
+.chip .dot{width:9px;height:9px;border-radius:50%}
+.chip.on{border-color:#fff;box-shadow:0 0 0 1px #fff inset}
+.mode{margin-left:auto;background:var(--hud);padding:4px 10px;border-radius:8px;color:#cfd9e6}
+.hud.bottom{left:14px;right:14px;bottom:12px;display:flex;gap:10px;align-items:center;background:var(--hud);padding:8px 12px;border-radius:12px;backdrop-filter:blur(4px)}
+.hud.bottom input[type=range]{flex:1;accent-color:#9ec5ff}
+.btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#e8eef6;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:12px}
+.btn.on{background:rgba(158,197,255,.25);border-color:#9ec5ff}
+.month{min-width:72px;text-align:right;font-variant-numeric:tabular-nums}
+.tip{position:absolute;pointer-events:none;max-width:300px;background:rgba(8,13,24,.92);color:#e9f0f8;border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.4;display:none}
+.tip b{color:#fff;display:block;margin-bottom:2px}
+.hint{position:absolute;right:16px;bottom:64px;color:#8ea0b6;font-size:11px;text-align:right}
+aside{background:var(--card);border:1px solid var(--line);border-radius:18px;height:680px;display:flex;flex-direction:column;overflow:hidden}
+.tabs{display:flex;border-bottom:1px solid var(--line)}
+.tab{flex:1;padding:11px 0;text-align:center;cursor:pointer;color:var(--muted);font-weight:600;font-size:13px;border-bottom:2px solid transparent}
+.tab.on{color:var(--ink);border-bottom-color:#3b6fb6}
+.pane{padding:14px 16px;overflow:auto;flex:1}
+.note{font-size:11.5px;color:#9a5b00;background:#fff8ec;border:1px solid #f3dfbb;border-radius:8px;padding:6px 8px;margin-bottom:10px}
+.h{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:14px 0 6px}
+.item{display:flex;gap:9px;padding:8px 6px;border-radius:10px;cursor:pointer}
+.item:hover{background:#f1f5fa}
+.item .sw{width:10px;height:10px;border-radius:50%;margin-top:4px;flex:none}
+.item .t{font-weight:600;font-size:13px}
+.item .m{color:var(--muted);font-size:12px}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;margin-right:4px;border:1px solid var(--line);color:#33475b;background:#f6f8fb}
+.tag.ext{background:#e8f3ff;border-color:#c6defa}.tag.cmp{background:#ffecec;border-color:#f6c9c9}.tag.cpl{background:#eefbf2;border-color:#cdeed7}.tag.cit{background:#fff6e0;border-color:#f2dfaa}.tag.app{background:#f3efff;border-color:#ddd3fb}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat div{background:#f6f8fb;border-radius:10px;padding:8px}
+.stat b{display:block;font-size:18px}
+.stat span{color:var(--muted);font-size:11.5px}
+.bar{height:8px;background:#e9eef4;border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:#7aa7dc}
+.row{display:grid;grid-template-columns:150px 1fr 34px;gap:8px;align-items:center;font-size:12px;margin:4px 0}
+table.m{border-collapse:collapse;font-size:11px;margin-top:4px}
+table.m td,table.m th{width:34px;height:26px;text-align:center;border:1px solid #fff}
+table.m th{color:var(--muted);font-weight:600}
+.anchor-title{font-weight:700;font-size:14px;line-height:1.35}
+.small{font-size:12px;color:var(--muted)}
+/* typography (SPEC 2.5): no short last lines, CSS first, typeset() where CSS falls short */
+header p,.note,.small,.item .t,.item .m,.anchor-title{text-wrap:pretty}
+h1,.h,.tip b,.row>span:first-child{text-wrap:balance}
+header p{max-width:62em;line-height:1.6}
+/* Chinese quotes, dashes and ellipses come from a CJK font, so “同行” gets full-width quotes */
+@font-face{font-family:"CJK Punct";src:local("PingFang SC"),local("Noto Sans CJK SC"),local("Noto Sans SC"),local("Microsoft YaHei"),local("WenQuanYi Zen Hei");unicode-range:U+2018-2019,U+201C-201D,U+2014,U+2026}
+html:lang(zh-CN){line-break:strict;--font:"CJK Punct",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+html:lang(zh-CN) body{line-height:1.6}
+html:lang(zh-CN) header p{line-height:1.8;max-width:46em}
+html:lang(zh-CN) .note,html:lang(zh-CN) .small{line-height:1.75}
+html:lang(zh-CN) .h{text-transform:none;letter-spacing:.08em;font-weight:600}
+html:lang(zh-CN) .tip{line-height:1.6}
+.lang{float:right;font-size:13px;color:#3b6fb6;text-decoration:none;border:1px solid var(--line);border-radius:8px;padding:3px 9px;margin-top:4px}
+@media (max-width:980px){.layout{grid-template-columns:1fr}aside{height:auto}}
+</style>
+</head>
+<body>
+<header>
+  <a class="lang" id="lang" href="?lang=zh">中文</a>
+  <h1><span id="h1">Hyperlens</span> <span class="badge" id="badge">Prototype · illustrative data</span></h1>
+  <p id="intro">The research community, seen through my research hypergraph. My fifteen works sit in the lens at the centre; every point outside is a paper, placed along the work it is closest to and as far out as it is less relevant.</p>
+</header>
+<main class="layout">
+  <section class="viewport" id="vp">
+    <canvas id="cv"></canvas>
+    <div class="hud top" id="chips"></div>
+    <div class="hint" id="hint">scroll to zoom · drag to pan · click a work or a chip</div>
+    <div class="hud bottom">
+      <button class="btn" id="play">▶ Play</button>
+      <input type="range" id="time" min="0" max="47" value="47">
+      <span class="month" id="month">Dec 2026</span>
+      <button class="btn on" id="lDir">Directions</button>
+      <button class="btn" id="lPeople">People</button>
+      <button class="btn on" id="lFog">Fog</button>
+    </div>
+    <div class="tip" id="tip"></div>
+  </section>
+  <aside>
+    <div class="tabs" id="tabs"></div>
+    <div class="pane" id="pane"></div>
+  </aside>
+</main>
+<script>/*D3*/</script>
+<script>
+"use strict";
+// ---------- interface language: ?lang=zh gives the Chinese page (SPEC 2.4) ----------
+const LANG=new URLSearchParams(location.search).get("lang")==="zh"?"zh":"en";
+const I18N={
+ en:{h1:"Hyperlens",badge:"Prototype · illustrative data",switchTo:"中文",
+  intro:"The research community, seen through my research hypergraph. My fifteen works sit in the lens at the centre. Every point outside is a paper, placed in the direction of the work it is closest to, and further out the less related it is.",
+  hint:"Scroll to zoom · drag to pan · click a work or a theme",play:"▶ Play",pause:"❚❚ Pause",lDir:"Directions",lPeople:"People",lFog:"Fog",
+  rings:["core","near","outer"],ringOf:r=>r+" ring",rel:{ext:"extends",cmp:"competes",cpl:"complements",app:"applies",cit:"cites my work"},
+  status:{"Manuscript":"Manuscript"},
+  inBeam:n=>`${n} papers in its beam · click to open`,paper:"Illustrative paper",closest:"closest work",bridges:"also near",newToday:"new today",notJudged:"not yet judged",
+  illustrative:"(illustrative)",personPapers:(n,d)=>`${n} papers in ${d}`,citesMe:n=>`cites my work ×${n}`,hopsFromMe:n=>`${n} co-author hops from me`,
+  allThemes:"All themes",lensAll:"Whole hypergraph",lensOne:t=>"Lens: "+t,inter:ts=>"Intersection: "+ts.join(" ∩ "),nPapers:n=>`${n} papers`,
+  tabs:{Today:"Today",Work:"Work",People:"People",Fronts:"Fronts"},
+  note:"My fifteen works and six themes come from the homepage. Everything else, the papers, people and venues, is generated; the layout, rings, momentum and white space are computed from it with the methods in the spec.",
+  newTodayStat:"new today",thisMonth:"this month",citeMe:"cite my work",near:k=>"Near "+k,
+  pickWork:"Click one of my works in the lens to open its dossier.",core:"core",last3:"last 3 months",citeIt:"cite it",
+  closestNew:"Closest new work",mayCite:"May need to cite",venues:"Where its neighbours publish",arxivOnly:"arXiv only",
+  exportLine:"Export: BibTeX for this dossier · RSS for this work",
+  peopleNote:"Each person sits at the centre of their papers. Turn on the People layer to see them in the view.",nPapersDir:(n,d)=>`${n} papers · ${d}`,hops:n=>`${n} hops`,
+  momentum:"Momentum by direction",momentumNote:"Papers in the last 12 months against the 12 months before, with a 95% interval. A direction is rising when the whole interval lies above 1.",
+  white:"White space between themes",whiteNote:"Observed against expected papers in both themes. Pale cells are intersections the community has barely touched; ◆ marks those where I already have a work.",
+  cellTitle:(o,r)=>`${o} papers, ratio ${r}`},
+ zh:{h1:"超透镜",badge:"原型 · 示例数据",switchTo:"EN",
+  intro:"透过我的研究超图，看整个学术社区。透镜中央是我的 15 篇论文；外面每个点都是社区里的一篇论文，和我哪篇论文最相近，就落在哪个方向，关系越远，离中心越远。",
+  hint:"滚轮缩放 · 拖动平移 · 点击论文或研究主题查看详情",play:"▶ 播放",pause:"❚❚ 暂停",lDir:"方向",lPeople:"同行",lFog:"雾化",
+  rings:["核心圈","邻近圈","外围圈"],ringOf:r=>r,rel:{ext:"延伸",cmp:"竞争",cpl:"互补",app:"应用",cit:"引用了我"},
+  status:{"Manuscript":"手稿"},
+  inBeam:n=>`这道光束里有 ${n} 篇论文 · 点击查看`,paper:"示例论文",closest:"最相近",bridges:"也靠近",newToday:"今日新增",notJudged:"尚未评估",
+  illustrative:"（示例）",personPapers:(n,d)=>`在“${d}”方向有 ${n} 篇论文`,citesMe:n=>`引用我 ${n} 次`,hopsFromMe:n=>`和我隔着 ${n} 层合作关系`,
+  allThemes:"全部研究主题",lensAll:"全景",lensOne:t=>"聚焦："+t,inter:ts=>"交叉："+ts.join(" ∩ "),nPapers:n=>`${n} 篇论文`,
+  tabs:{Today:"今日",Work:"我的论文",People:"同行",Fronts:"前沿"},
+  note:"我的 15 篇论文和 6 个研究主题取自主页，其余论文、同行和发表渠道都是生成的示例；布局、分圈、势头和空白区按规格里的方法由这些示例算出。",
+  newTodayStat:"今日新增",thisMonth:"本月",citeMe:"引用了我",near:k=>`${k} 附近`,
+  pickWork:"在透镜里点一篇我的论文，就能打开它的档案。",core:"核心圈",last3:"近 3 个月",citeIt:"引用了它",
+  closestNew:"最相近的新论文",mayCite:"可能该引用的论文",venues:"邻近的论文都发在哪里",arxivOnly:"仅 arXiv",
+  exportLine:"导出：本档案的 BibTeX · 这篇论文的 RSS",
+  peopleNote:"每位同行都画在自己论文的中心。打开“同行”图层，就能在图上看到他们。",nPapersDir:(n,d)=>`${n} 篇 · ${d}`,hops:n=>`隔 ${n} 层`,
+  momentum:"各方向的势头",momentumNote:"近 12 个月的论文数与前 12 个月之比，方括号里是 95% 区间；整个区间都大于 1，才算上升。",
+  white:"研究主题之间的空白区",whiteNote:"两个研究主题交叉处的实际论文数与期望数之比。颜色越浅，社区涉足越少；◆ 表示我已有论文落在这里。",
+  cellTitle:(o,r)=>`${o} 篇论文，比值 ${r}`}
+};
+const L=I18N[LANG];
+document.documentElement.lang=LANG==="zh"?"zh-CN":"en";
+document.title=(LANG==="zh"?"超透镜":"Hyperlens")+" · prototype";
+const fmtMonth=dt=>LANG==="zh"?`${dt.getFullYear()}年${dt.getMonth()+1}月`:d3.timeFormat("%b %Y")(dt);
+const statusText=s=>L.status[s]||s;
+// ---------- deterministic random ----------
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rnd=mulberry32(20261208);
+const gauss=()=>{let u=0,v=0;while(!u)u=rnd();while(!v)v=rnd();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
+const pick=(arr,w)=>{if(!w)return arr[Math.floor(rnd()*arr.length)];const s=w.reduce((a,b)=>a+b,0);let r=rnd()*s;for(let i=0;i<arr.length;i++){r-=w[i];if(r<=0)return arr[i]}return arr[arr.length-1]};
+
+// ---------- real structure: the homepage research hypergraph ----------
+const THEMES=[
+  {id:"transfer",abbr:"TL",name:"Transfer Learning",color:"#5DA9E9",w:1.2},
+  {id:"multisource",abbr:"MSD",name:"Multi-source Data",color:"#3CC6B5",w:0.8},
+  {id:"generalization",abbr:"Gen",name:"Generalization",color:"#F2C14E",w:1.0},
+  {id:"mas",abbr:"MAS",name:"Multi-Agent System",color:"#F25F7A",w:1.7},
+  {id:"lsm",abbr:"LSM",name:"Latent Space Model",color:"#A78BFA",w:1.0},
+  {id:"hub",abbr:"Hub",name:"Hub / Community Detection",color:"#F08A5D",w:0.6}
+];
+const TH=Object.fromEntries(THEMES.map((t,i)=>[t.id,Object.assign(t,{i})]));
+const ANCHORS=[
+  {key:"LADDER",title:"Chaos Is a LADDER: Domain Generalization Beyond Invariance via Reweighting",themes:["multisource","generalization"],status:"Manuscript"},
+  {key:"MOSAIC",title:"Pattern-Calibrated Multimodal Prediction under Blockwise Missingness",themes:["transfer"],status:"Manuscript"},
+  {key:"Transfer-Label-Noise",title:"Model-agnostic information transfer and fusion for classification with label noise",themes:["transfer"],status:"Manuscript"},
+  {key:"STSA",title:"Enhancing Federated Class-Incremental Learning via Spatial-Temporal Statistics Aggregation",themes:["transfer","multisource"],status:"WWW 2026"},
+  {key:"STWGAN",title:"Conditional Generative Learning from Invariant Representations in Multi-Source: Robustness and Efficiency",themes:["transfer","multisource"],status:"AISTATS 2025"},
+  {key:"Locally-Transfer",title:"Beyond Overall Similarity: Element-Wise Local Transfer Learning for High-Dimensional Gaussian Graphical Models",themes:["transfer"],status:"Manuscript"},
+  {key:"CINE",title:"Cross-Order Information-Guided Estimation for Non-Uniform Hypergraphs",themes:["lsm"],status:"Manuscript"},
+  {key:"LUMEN",title:"Joint Latent Space Modeling of Time-Varying Disease Interconnections and Trends",themes:["lsm","hub"],status:"Manuscript"},
+  {key:"FOLD",title:"Directed hypergraphs: tensor representation, embedding modeling, and community detection",themes:["lsm","hub"],status:"Manuscript"},
+  {key:"Distributed Hub",title:"Distributed Hub Detection in Heterogeneous Graphical Models",themes:["transfer","hub","multisource"],status:"Manuscript"},
+  {key:"FLSM",title:"A Functional Latent Space Model for Time-varying Networks with Applications to Clinical Outcomes Data",themes:["lsm"],status:"Biometrics 2026"},
+  {key:"MTFLSM",title:"Latent Space Modeling for Human Disease Network With Temporal Variations: Analysis of Medicare Data",themes:["lsm"],status:"AOAS 2026"},
+  {key:"WHOA",title:"Can't Be Done or Can't Do? Attributing Abstention in Decentralized Heterogeneous Multi-Agent Systems",themes:["mas"],status:"Manuscript"},
+  {key:"AgentCue",title:"AgentCue: Statistical Summaries for Guiding Decentralized Multi-Agent Self-Organization",themes:["lsm","mas"],status:"Manuscript"},
+  {key:"CHASE",title:"Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts",themes:["generalization","mas"],status:"Manuscript"}
+];
+// ---------- geometry ----------
+const R0=245, R=630, RING=[0.27,0.57]; // lens radius, field radius, ring cut points on depth d in [0,1]
+const rOf=d=>R0+16+(R-R0-16)*d;
+const C=128; // radius of theme centres inside the lens
+THEMES.forEach(t=>{t.ang=-Math.PI/2+t.i*Math.PI/3;t.cx=C*Math.cos(t.ang);t.cy=C*Math.sin(t.ang)});
+const SHORT={"Transfer-Label-Noise":"TL-Noise","Locally-Transfer":"Local-TL","Distributed Hub":"D-Hub"};
+ANCHORS.forEach((a,k)=>{a.k=k;a.short=SHORT[a.key]||a.key;a.tx=d3.mean(a.themes,t=>TH[t].cx);a.ty=d3.mean(a.themes,t=>TH[t].cy);a.x=a.tx+gauss()*4;a.y=a.ty+gauss()*4});
+const sim=d3.forceSimulation(ANCHORS).force("x",d3.forceX(a=>a.tx).strength(.35)).force("y",d3.forceY(a=>a.ty).strength(.35)).force("c",d3.forceCollide(29)).stop();
+for(let i=0;i<300;i++){sim.tick();ANCHORS.forEach(a=>{const r=Math.hypot(a.x,a.y),m=R0-34;if(r>m){a.x*=m/r;a.y*=m/r}})}
+ANCHORS.forEach(a=>{a.phi=Math.atan2(a.y,a.x)});
+const circMean=(angs,ws)=>Math.atan2(d3.sum(angs,(a,i)=>ws[i]*Math.sin(a)),d3.sum(angs,(a,i)=>ws[i]*Math.cos(a)));
+
+// ---------- illustrative community ----------
+const DIRS={
+  transfer:["Transfer for high-dimensional models","Learning under label noise","Federated and incremental learning"],
+  multisource:["Invariant representations","Data fusion and integration","Distributed multi-source inference"],
+  generalization:["Reweighting under shift","Shortcut learning","Out-of-distribution evaluation"],
+  mas:["Decentralized coordination","Failure attribution and abstention","Harness and scaffold evolution","Agent evaluation"],
+  lsm:["Dynamic latent space models","Hypergraph embedding","Disease networks from health records"],
+  hub:["Hub detection in graphical models","Hypergraph community detection","Distributed network estimation"]
+};
+const DIRS_ZH={
+  transfer:["高维模型中的迁移","标签噪声下的学习","联邦学习与增量学习"],
+  multisource:["不变表示","数据融合","分布式多源推断"],
+  generalization:["分布漂移下的重加权","捷径学习","分布外评测"],
+  mas:["去中心化协作","失败归因与拒答","harness 演化","智能体评测"],
+  lsm:["动态潜在空间模型","超图嵌入","健康记录中的疾病网络"],
+  hub:["图模型中的枢纽检测","超图社区检测","分布式网络估计"]
+};
+const DIRECTIONS=[];
+THEMES.forEach(t=>{const own=ANCHORS.filter(a=>a.themes.includes(t.id));DIRS[t.id].forEach((nm,j)=>{const a=own[j%own.length];const name=LANG==="zh"?DIRS_ZH[t.id][j]:nm;DIRECTIONS.push({id:DIRECTIONS.length,theme:t.id,name,anchor:a.k,off:(j-(DIRS[t.id].length-1)/2)*0.06+gauss()*0.015})})});
+const MONTHS=d3.range(48).map(m=>new Date(2023,m,1));
+const monthW=MONTHS.map((_,m)=>Math.exp(0.04*m));
+const N=2600, P=[];
+const REL=[["extends","ext"],["competes","cmp"],["complements","cpl"],["applies","app"],["cites you","cit"]];
+for(let i=0;i<N;i++){
+  const t1=pick(THEMES,THEMES.map(t=>t.w)).id;
+  const dir=pick(DIRECTIONS.filter(d=>d.theme===t1));
+  const a1=ANCHORS[dir.anchor];
+  let d=Math.sqrt(rnd()); if(rnd()<0.08)d=rnd()*0.3;
+  let ang=a1.phi, themes=[t1], a2=null, w2=0;
+  if(rnd()<0.2){const cand=ANCHORS.filter(a=>!a.themes.includes(t1));a2=pick(cand);w2=0.25+0.3*rnd();ang=circMean([a1.phi,a2.phi],[1-w2,w2]);themes.push(pick(a2.themes))}
+  ang+=dir.off+gauss()*(0.035+0.11*d);
+  const r=rOf(d)+gauss()*5;
+  const m=MONTHS.indexOf(pick(MONTHS,monthW));
+  const VEN=["arXiv only","NeurIPS","ICML","ICLR","AISTATS","JASA","Biometrics","AOAS","AAMAS","COLM"];
+  P.push({venue:pick(VEN,[5,1.2,1,1.1,.5,.4,.35,.35,.4,.4]),id:i,x:r*Math.cos(ang),y:r*Math.sin(ang),d,ring:d<RING[0]?0:d<RING[1]?1:2,themes,dir:dir.id,a1:a1.k,a2:a2?a2.k:null,m,judged:rnd()<0.88,sim:Math.max(0.3,0.92-0.5*d+gauss()*0.02),cites:d<0.35&&rnd()<0.25,today:false,rel:null});
+}
+// papers announced today
+d3.shuffle(P.filter(p=>p.m>=46),rnd).slice(0,14).forEach((p,i)=>{p.today=true;p.m=47;if(i<2&&p.d<0.5)p.cites=true;p.rel=p.cites?REL[4]:pick(REL.slice(0,4),[3,2,2,1])});
+P.filter(p=>!p.rel).forEach(p=>p.rel=p.cites?REL[4]:pick(REL.slice(0,4),[3,2,2,1]));
+DIRECTIONS.forEach(dr=>{const ps=P.filter(p=>p.dir===dr.id);dr.n=ps.length;dr.x=d3.median(ps,p=>p.x);dr.y=d3.median(ps,p=>p.y);
+  const a=ps.filter(p=>p.m>=36).length,b=ps.filter(p=>p.m>=24&&p.m<36).length; dr.rr=(a+.5)/(b+.5); const se=Math.sqrt(1/(a+.5)+1/(b+.5)); dr.lo=dr.rr*Math.exp(-1.96*se); dr.hi=dr.rr*Math.exp(1.96*se)});
+// illustrative people: positioned at the mean of their papers
+const PEOPLE=d3.range(150).map(j=>{const dr=pick(DIRECTIONS);const ps=d3.shuffle(P.filter(p=>p.dir===dr.id),rnd).slice(0,3+Math.floor(rnd()*9));
+  return {id:j,name:"Researcher "+String.fromCharCode(65+j%26)+"-"+(10+j),dir:dr.id,theme:dr.theme,x:d3.mean(ps,p=>p.x),y:d3.mean(ps,p=>p.y),n:ps.length,near:d3.min(ps,p=>p.d),cites:ps.filter(p=>p.cites).length,hops:rnd()<.12?2:rnd()<.5?3:null}});
+const LINKS=[];PEOPLE.forEach(p=>{const same=PEOPLE.filter(q=>q.dir===p.dir&&q.id!==p.id).sort((u,v)=>Math.hypot(u.x-p.x,u.y-p.y)-Math.hypot(v.x-p.x,v.y-p.y));same.slice(0,1+Math.floor(rnd()*2)).forEach(q=>{if(p.id<q.id)LINKS.push([p,q])})});
+const STARS=d3.range(420).map(()=>({x:(rnd()*2-1)*900,y:(rnd()*2-1)*900,s:rnd()*1.1+.2,a:rnd()*.5+.1}));
+
+// ---------- state ----------
+const state={sel:[],anchor:null,month:47,dirs:true,people:false,fog:true,hover:null,tab:"Today",focus:null};
+const inLens=p=>state.sel.length===0||state.sel.every(s=>p.themes.includes(s));
+const visible=p=>p.m<=state.month;
+
+// ---------- canvas ----------
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d"),vp=document.getElementById("vp");
+let W=0,H=0,dpr=Math.max(1,window.devicePixelRatio||1),tf=d3.zoomIdentity;
+function resize(){W=vp.clientWidth;H=vp.clientHeight;cv.width=W*dpr;cv.height=H*dpr}
+resize();
+const zoom=d3.zoom().scaleExtent([0.4,8]).on("zoom",e=>{tf=e.transform});
+d3.select(cv).call(zoom);
+function home(dur){const k=Math.min(W,H)/(2*R+90);d3.select(cv).transition().duration(dur||0).call(zoom.transform,d3.zoomIdentity.translate(W/2,H/2+6).scale(k))}
+home();
+window.addEventListener("resize",()=>{resize();home()});
+
+function hullPath(pts,pad){
+  if(pts.length===1){ctx.beginPath();ctx.arc(pts[0][0],pts[0][1],pad,0,2*Math.PI);return "dot"}
+  const h=pts.length>2?d3.polygonHull(pts):pts;ctx.beginPath();h.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();return "poly"}
+
+function draw(t){
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  ctx.save();ctx.translate(tf.x,tf.y);ctx.scale(tf.k,tf.k);
+  const k=tf.k;
+  // stars
+  STARS.forEach(s=>{ctx.fillStyle=`rgba(200,215,240,${s.a*0.6})`;ctx.fillRect(s.x,s.y,s.s/k*1.2,s.s/k*1.2)});
+  // rings
+  [0,RING[0],RING[1],1].forEach((c,i)=>{ctx.beginPath();ctx.arc(0,0,rOf(c),0,2*Math.PI);ctx.strokeStyle=i===3?"rgba(160,185,220,.28)":"rgba(160,185,220,.14)";ctx.lineWidth=1/k;ctx.setLineDash(i===3?[]:[4/k,6/k]);ctx.stroke()});
+  ctx.setLineDash([]);
+  ctx.font=`${11/k}px ${getComputedStyle(document.body).fontFamily}`;ctx.fillStyle="rgba(170,190,215,.6)";ctx.textAlign="center";
+  [[L.rings[0],(rOf(0)+rOf(RING[0]))/2],[L.rings[1],(rOf(RING[0])+rOf(RING[1]))/2],[L.rings[2],(rOf(RING[1])+rOf(1))/2]].forEach(([l,r])=>ctx.fillText(l,0,-r));
+  // beams through each work
+  ctx.globalCompositeOperation="lighter";
+  ANCHORS.forEach(a=>{
+    const on=state.anchor===a.k||(state.sel.length&&state.sel.every(s=>a.themes.includes(s)));
+    const base=state.anchor===null&&!state.sel.length?0.05:on?0.16:0.015;
+    const col=d3.color(TH[a.themes[0]].color);const w=on?0.16:0.11;
+    const g=ctx.createRadialGradient(0,0,R0,0,0,R);g.addColorStop(0,`rgba(${col.r},${col.g},${col.b},${base})`);g.addColorStop(1,`rgba(${col.r},${col.g},${col.b},0)`);
+    ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(R0*Math.cos(a.phi-w*.6),R0*Math.sin(a.phi-w*.6));ctx.arc(0,0,R,a.phi-w,a.phi+w);ctx.lineTo(R0*Math.cos(a.phi+w*.6),R0*Math.sin(a.phi+w*.6));ctx.closePath();ctx.fill()});
+  ctx.globalCompositeOperation="source-over";
+  // people constellations
+  if(state.people){
+    ctx.lineWidth=0.8/k;
+    LINKS.forEach(([p,q])=>{ctx.strokeStyle="rgba(190,210,240,.18)";ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.stroke()});
+  }
+  // papers
+  const pulse=(t%1600)/1600;
+  for(const p of P){
+    if(!visible(p))continue;
+    const lens=inLens(p), foc=state.anchor===null||p.a1===state.anchor||p.a2===state.anchor;
+    let alpha=(lens&&foc)?(0.35+0.65*Math.max(0,1-(state.month-p.m)/30)):0.05;
+    if(state.fog&&p.d>0.8&&lens&&foc&&!state.sel.length&&state.anchor===null)alpha*=0.55+0.45*(1-(p.d-0.8)/0.2);
+    const col=TH[p.themes[0]].color, rad=(p.ring===0?3.1:p.ring===1?2.3:1.6)/Math.pow(k,0.85);
+    ctx.globalAlpha=alpha;
+    ctx.beginPath();ctx.arc(p.x,p.y,rad,0,2*Math.PI);
+    if(p.judged){ctx.fillStyle=col;ctx.fill()}else{ctx.strokeStyle=col;ctx.lineWidth=0.9/k;ctx.stroke()}
+    if(p.themes.length>1&&p.ring<2&&alpha>0.2){ctx.globalAlpha=alpha*0.8;ctx.strokeStyle=TH[p.themes[1]].color;ctx.lineWidth=1/k;ctx.beginPath();ctx.arc(p.x,p.y,rad+1.3/k,0,2*Math.PI);ctx.stroke()}
+    if(p.today&&state.month===47&&lens&&foc){ctx.globalAlpha=(1-pulse)*0.9;ctx.strokeStyle="#ffd38a";ctx.lineWidth=1.4/k;ctx.beginPath();ctx.arc(p.x,p.y,rad+(3+14*pulse)/k,0,2*Math.PI);ctx.stroke()}
+  }
+  ctx.globalAlpha=1;
+  // people nodes
+  if(state.people){PEOPLE.forEach(p=>{const on=!state.sel.length||state.sel.includes(p.theme);ctx.globalAlpha=on?0.75:0.12;ctx.strokeStyle="#e8f0ff";ctx.lineWidth=1/k;ctx.beginPath();ctx.arc(p.x,p.y,(1.6+Math.sqrt(p.n)*0.9)/Math.pow(k,0.85),0,2*Math.PI);ctx.stroke();if(p.hops===2){ctx.fillStyle="rgba(232,240,255,.8)";ctx.fill()}});ctx.globalAlpha=1}
+  // fog beyond the field
+  if(state.fog){const g=ctx.createRadialGradient(0,0,R*0.92,0,0,R*1.45);g.addColorStop(0,"rgba(7,11,20,0)");g.addColorStop(1,"rgba(7,11,20,.92)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,R*1.6,0,2*Math.PI);ctx.fill()}
+  // the lens: glass disc, theme hulls, works
+  const lg=ctx.createRadialGradient(0,0,0,0,0,R0);lg.addColorStop(0,"rgba(30,45,75,.92)");lg.addColorStop(1,"rgba(18,28,50,.92)");
+  ctx.fillStyle=lg;ctx.beginPath();ctx.arc(0,0,R0,0,2*Math.PI);ctx.fill();
+  ctx.strokeStyle="rgba(190,215,255,.55)";ctx.lineWidth=1.6/k;ctx.stroke();
+  ctx.strokeStyle="rgba(190,215,255,.12)";ctx.lineWidth=7/k;ctx.beginPath();ctx.arc(0,0,R0+4/k,0,2*Math.PI);ctx.stroke();
+  ctx.globalCompositeOperation="lighter";ctx.lineJoin="round";
+  THEMES.forEach(th=>{
+    const pts=ANCHORS.filter(a=>a.themes.includes(th.id)).map(a=>[a.x,a.y]);
+    const on=!state.sel.length||state.sel.includes(th.id);const c=d3.color(th.color);
+    const kind=hullPath(pts,21);
+    ctx.fillStyle=`rgba(${c.r},${c.g},${c.b},${on?0.16:0.04})`;ctx.strokeStyle=`rgba(${c.r},${c.g},${c.b},${on?0.16:0.04})`;
+    if(kind==="dot")ctx.fill();else{ctx.lineWidth=42;ctx.stroke();ctx.fill()}
+    // outline
+    ctx.strokeStyle=`rgba(${c.r},${c.g},${c.b},${on?0.75:0.15})`;ctx.lineWidth=1.3/k;
+    if(kind==="dot"){ctx.beginPath();ctx.arc(pts[0][0],pts[0][1],21,0,2*Math.PI);ctx.stroke()}
+  });
+  ctx.globalCompositeOperation="source-over";
+  ANCHORS.forEach(a=>{
+    const on=state.anchor===a.k, dim=(state.sel.length&&!state.sel.every(s=>a.themes.includes(s)))||(state.anchor!==null&&!on);
+    ctx.globalAlpha=dim?0.3:1;ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.PI/4);
+    const s=(on?9:6.5)/k;ctx.fillStyle="#fff";ctx.shadowColor=TH[a.themes[0]].color;ctx.shadowBlur=on?18:8;ctx.fillRect(-s/2,-s/2,s,s);ctx.restore();
+    
+  });
+  ctx.globalAlpha=1;
+  // focus ring for a paper picked from the panel
+  if(state.focus){const p=state.focus;ctx.strokeStyle="#fff";ctx.lineWidth=1.6/k;ctx.beginPath();ctx.arc(p.x,p.y,(9+4*Math.sin(t/200))/k,0,2*Math.PI);ctx.stroke()}
+  ctx.restore();
+  drawLabels();
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+
+// ---------- labels in screen space, greedy placement without overlap ----------
+const FONT=getComputedStyle(document.body).fontFamily;
+function overlaps(b,boxes){return boxes.some(c=>b.x<c.x+c.w&&b.x+b.w>c.x&&b.y<c.y+c.h&&b.y+b.h>c.y)}
+function drawLabels(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const boxes=[];
+  // reserve the diamonds of the works
+  ANCHORS.forEach(a=>{const [x,y]=tf.apply([a.x,a.y]);boxes.push({x:x-5,y:y-5,w:10,h:10})});
+  const order=ANCHORS.slice().sort((u,v)=>(v.k===state.anchor)-(u.k===state.anchor));
+  order.forEach(a=>{
+    const on=state.anchor===a.k, dim=(state.sel.length&&!state.sel.every(s=>a.themes.includes(s)))||(state.anchor!==null&&!on);
+    const [x,y]=tf.apply([a.x,a.y]);ctx.font=`${on?700:600} ${on?12:10.5}px ${FONT}`;
+    const w=ctx.measureText(a.short).width+6,h=14;
+    const cands=[[-w/2,-h-6],[-w/2,6],[8,-h/2],[-w-8,-h/2],[6,-h-3],[-w-6,-h-3],[6,3],[-w-6,3]];
+    let best=null;for(const f of [1,1.9,2.8])for(const [dx,dy] of cands){const b={x:x+dx*(dx<0&&dx!==-w/2?1:f)-(dx<0&&dx!==-w/2?(f-1)*10:0),y:y+dy*f,w,h};if(!best&&!overlaps(b,boxes))best=b}
+    if(!best)best={x:x+cands[0][0],y:y+cands[0][1],w,h};
+    boxes.push(best);
+    ctx.globalAlpha=dim?0.35:1;ctx.fillStyle="rgba(10,16,30,.55)";ctx.fillRect(best.x,best.y,best.w,best.h);
+    ctx.fillStyle="#eef4fc";ctx.textAlign="left";ctx.textBaseline="middle";ctx.fillText(a.short,best.x+3,best.y+h/2+0.5);
+  });
+  ctx.globalAlpha=1;
+  if(state.dirs&&tf.k>0.38){
+    ctx.font=`600 11px ${FONT}`;
+    DIRECTIONS.filter(dr=>!state.sel.length||state.sel.includes(dr.theme)).slice().sort((u,v)=>v.n-u.n).forEach(dr=>{
+      const [x,y]=tf.apply([dr.x,dr.y]);const w=ctx.measureText(dr.name).width+8,h=15;const b={x:x-w/2,y:y-h/2,w,h};
+      if(x<0||y<0||x>W||y>H||overlaps(b,boxes))return;boxes.push(b);
+      const c=d3.color(TH[dr.theme].color);ctx.strokeStyle="rgba(7,11,20,.9)";ctx.lineWidth=3.5;ctx.textAlign="center";
+      ctx.strokeText(dr.name,x,y);ctx.fillStyle=`rgb(${Math.min(255,c.r+70)},${Math.min(255,c.g+70)},${Math.min(255,c.b+70)})`;ctx.fillText(dr.name,x,y)});
+  }
+  ctx.textBaseline="alphabetic";
+}
+
+// ---------- hit testing ----------
+const qt=d3.quadtree(P,p=>p.x,p=>p.y);
+const tip=document.getElementById("tip");
+function world(e){const r=cv.getBoundingClientRect();return tf.invert([e.clientX-r.left,e.clientY-r.top])}
+function anchorAt(w){return ANCHORS.find(a=>Math.hypot(a.x-w[0],a.y-w[1])<10/tf.k+4)}
+cv.addEventListener("mousemove",e=>{
+  const w=world(e),a=anchorAt(w);const r=cv.getBoundingClientRect();
+  let html=null;
+  if(a){html=`<b>${a.title}</b>${statusText(a.status)} · ${a.themes.map(t=>TH[t].name).join(" · ")}<br><span style="color:#9fb3c8">${L.inBeam(P.filter(p=>p.a1===a.k&&visible(p)).length)}</span>`}
+  else{const p=qt.find(w[0],w[1],8/tf.k);if(p&&visible(p)&&inLens(p)){const dr=DIRECTIONS[p.dir];html=`<b>${L.paper} #${p.id}</b>${dr.name}<br>${L.ringOf(L.rings[p.ring])} · ${L.closest}: ${ANCHORS[p.a1].key} (cos ${p.sim.toFixed(2)})${p.a2!==null?"<br>"+L.bridges+" "+ANCHORS[p.a2].key:""}<br>${fmtMonth(MONTHS[p.m])}${p.today?" · "+L.newToday:""}${p.judged?"":" · "+L.notJudged}`}
+    else if(state.people){const q=PEOPLE.find(q=>Math.hypot(q.x-w[0],q.y-w[1])<6/tf.k+2);if(q)html=`<b>${q.name} ${L.illustrative}</b>${L.personPapers(q.n,DIRECTIONS[q.dir].name)}${q.cites?"<br>"+L.citesMe(q.cites):""}${q.hops?"<br>"+L.hopsFromMe(q.hops):""}`}}
+  if(html){if(tip.dataset.html!==html){tip.dataset.html=html;tip.innerHTML=html;tip.style.display="block";typeset(tip)}tip.style.display="block";tip.style.left=Math.min(e.clientX-r.left+14,W-310)+"px";tip.style.top=(e.clientY-r.top+14)+"px"}else tip.style.display="none";
+});
+cv.addEventListener("mouseleave",()=>tip.style.display="none");
+cv.addEventListener("click",e=>{const a=anchorAt(world(e));if(a){state.anchor=state.anchor===a.k?null:a.k;state.tab=state.anchor===null?state.tab:"Work";renderPanel()}});
+
+// ---------- HUD ----------
+const chips=document.getElementById("chips");
+function renderChips(){
+  chips.innerHTML=`<span class="chip ${state.sel.length?"":"on"}" data-id="">${L.allThemes}</span>`+THEMES.map(t=>`<span class="chip ${state.sel.includes(t.id)?"on":""}" data-id="${t.id}"><span class="dot" style="background:${t.color}"></span>${t.name}</span>`).join("")+
+  `<span class="mode">${state.sel.length===0?L.lensAll:state.sel.length===1?L.lensOne(TH[state.sel[0]].name):L.inter(state.sel.map(s=>TH[s].name))} · ${L.nPapers(P.filter(p=>visible(p)&&inLens(p)).length)}</span>`;
+  chips.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{const id=c.dataset.id;if(!id)state.sel=[];else if(state.sel.includes(id))state.sel=state.sel.filter(s=>s!==id);else state.sel=state.sel.length>=2?[state.sel[1],id]:state.sel.concat(id);state.anchor=null;renderChips();renderPanel()});
+}
+renderChips();
+const time=document.getElementById("time"),month=document.getElementById("month");
+const fmt=fmtMonth;
+time.oninput=()=>{state.month=+time.value;month.textContent=fmt(MONTHS[state.month]);renderChips()};
+let timer=null;document.getElementById("play").onclick=function(){if(timer){clearInterval(timer);timer=null;this.textContent=L.play;return}this.textContent=L.pause;if(state.month>=47)state.month=0;timer=setInterval(()=>{state.month=Math.min(47,state.month+1);time.value=state.month;month.textContent=fmt(MONTHS[state.month]);renderChips();if(state.month>=47){clearInterval(timer);timer=null;document.getElementById("play").textContent=L.play}},180)};
+// static interface text
+[["h1","h1"],["badge","badge"],["intro","intro"],["hint","hint"],["play","play"],["lDir","lDir"],["lPeople","lPeople"],["lFog","lFog"]].forEach(([id,key])=>document.getElementById(id).textContent=L[key]);
+{const sw=document.getElementById("lang");sw.textContent=L.switchTo;sw.href=LANG==="zh"?"?":"?lang=zh"}
+month.textContent=fmt(MONTHS[state.month]);
+[["lDir","dirs"],["lPeople","people"],["lFog","fog"]].forEach(([id,key])=>{const b=document.getElementById(id);b.onclick=()=>{state[key]=!state[key];b.classList.toggle("on",state[key])}});
+
+// ---------- typesetting: no short last lines (SPEC 2.5) ----------
+// A block of two or more lines has a short last line ("runt") when that line fills less than a third
+// of the block. text-wrap: pretty/balance handle most cases; typeset() narrows the block in small
+// steps until the last line is long enough, and is rerun after every render and on resize.
+const RUNT=1/3, TYPESET="header p,.note,.small,.item .t,.item .m,.anchor-title,.row>span:first-child,.tip b,.h";
+function lineBoxes(el){
+  const r=document.createRange();r.selectNodeContents(el);const out=[];
+  for(const x of r.getClientRects()){if(x.width<0.5||x.height<=0)continue;const mid=(x.top+x.bottom)/2;
+    const l=out.find(l=>mid>l.top&&mid<l.bottom);if(l){l.left=Math.min(l.left,x.left);l.right=Math.max(l.right,x.right)}else out.push({top:x.top,bottom:x.bottom,left:x.left,right:x.right})}
+  return out.sort((a,b)=>a.top-b.top)}
+function isRunt(el){
+  if(el.querySelector("br"))return false;          // forced breaks are intentional
+  const ls=lineBoxes(el);if(ls.length<2)return false;
+  const cs=getComputedStyle(el),b=el.getBoundingClientRect(),pl=parseFloat(cs.paddingLeft),pr=parseFloat(cs.paddingRight);
+  return ls[ls.length-1].right-(b.left+pl)<RUNT*(b.width-pl-pr)}
+function fixRunt(el){
+  el.style.maxWidth="";if(!isRunt(el))return;
+  const w=el.getBoundingClientRect().width;
+  for(let f=0.98;f>=0.74;f-=0.02){el.style.maxWidth=Math.floor(w*f)+"px";if(!isRunt(el))return}
+  el.style.maxWidth=""}
+function typeset(root){root.querySelectorAll(TYPESET).forEach(fixRunt)}
+window.__runts=window.__hyperlensRunts=()=>[...document.querySelectorAll(TYPESET)].filter(el=>el.offsetParent&&isRunt(el)).map(el=>el.textContent.trim().slice(0,70));
+let tsTimer=null;window.addEventListener("resize",()=>{clearTimeout(tsTimer);tsTimer=setTimeout(()=>typeset(document.body),120)});
+
+// ---------- panel ----------
+const TABS=["Today","Work","People","Fronts"];
+function flyTo(p){state.focus=p;const k=2.6;d3.select(cv).transition().duration(900).call(zoom.transform,d3.zoomIdentity.translate(W/2-p.x*k,H/2-p.y*k).scale(k))}
+function renderPanel(){
+  document.getElementById("tabs").innerHTML=TABS.map(t=>`<div class="tab ${state.tab===t?"on":""}" data-t="${t}">${L.tabs[t]}</div>`).join("");
+  document.querySelectorAll(".tab").forEach(el=>el.onclick=()=>{state.tab=el.dataset.t;renderPanel()});
+  const pane=document.getElementById("pane");let h=`<div class="note">${L.note}</div>`;
+  if(state.tab==="Today"){
+    const today=P.filter(p=>p.today&&inLens(p));
+    h+=`<div class="stat"><div><b>${P.filter(p=>p.today).length}</b><span>${L.newTodayStat}</span></div><div><b>${P.filter(p=>p.m>=46).length}</b><span>${L.thisMonth}</span></div><div><b>${P.filter(p=>p.today&&p.cites).length}</b><span>${L.citeMe}</span></div></div>`;
+    const by=d3.group(today.sort((a,b)=>a.d-b.d),p=>p.a1);
+    for(const [k,ps] of by){h+=`<div class="h">${L.near(ANCHORS[k].key)}</div>`;ps.forEach(p=>{h+=`<div class="item" data-p="${p.id}"><span class="sw" style="background:${TH[p.themes[0]].color}"></span><div><div class="t">${L.paper} #${p.id}</div><div class="m"><span class="tag ${p.rel[1]}">${L.rel[p.rel[1]]}</span>${DIRECTIONS[p.dir].name} · ${L.rings[p.ring]}</div></div></div>`})}
+  } else if(state.tab==="Work"){
+    if(state.anchor===null){h+=`<p class="small">${L.pickWork}</p>`;ANCHORS.forEach(a=>h+=`<div class="item" data-a="${a.k}"><span class="sw" style="background:${TH[a.themes[0]].color}"></span><div><div class="t">${a.key}</div><div class="m">${statusText(a.status)}</div></div></div>`)}
+    else{const a=ANCHORS[state.anchor];const ps=P.filter(p=>p.a1===a.k||p.a2===a.k);
+      h+=`<div class="anchor-title">${a.title}</div><div class="small">${statusText(a.status)} · ${a.themes.map(t=>TH[t].name).join(" · ")}</div>`;
+      h+=`<div class="stat" style="margin-top:10px"><div><b>${ps.filter(p=>p.ring===0).length}</b><span>${L.core}</span></div><div><b>${ps.filter(p=>p.m>=44).length}</b><span>${L.last3}</span></div><div><b>${ps.filter(p=>p.cites).length}</b><span>${L.citeIt}</span></div></div>`;
+      h+=`<div class="h">${L.closestNew}</div>`;ps.filter(p=>p.m>=44).sort((x,y)=>x.d-y.d).slice(0,4).forEach(p=>h+=`<div class="item" data-p="${p.id}"><span class="sw" style="background:${TH[p.themes[0]].color}"></span><div><div class="t">${L.paper} #${p.id}</div><div class="m"><span class="tag ${p.rel[1]}">${L.rel[p.rel[1]]}</span>cos ${p.sim.toFixed(2)} · ${fmt(MONTHS[p.m])}</div></div></div>`);
+      h+=`<div class="h">${L.mayCite}</div>`;ps.filter(p=>p.ring===0&&!p.cites&&p.m<40).slice(0,3).forEach(p=>h+=`<div class="item" data-p="${p.id}"><span class="sw" style="background:${TH[p.themes[0]].color}"></span><div><div class="t">${L.paper} #${p.id}</div><div class="m">${DIRECTIONS[p.dir].name} · ${fmt(MONTHS[p.m])}</div></div></div>`);
+      h+=`<div class="h">${L.venues}</div>`;const vc=Array.from(d3.rollup(ps,v=>v.length,p=>p.venue),([v,n])=>({v,n})).sort((x,y)=>y.n-x.n).slice(0,8);const mx=d3.max(vc,v=>v.n);vc.forEach(v=>h+=`<div class="row"><span>${v.v==="arXiv only"?L.arxivOnly:v.v}</span><span class="bar"><i style="width:${100*v.n/mx}%"></i></span><span>${v.n}</span></div>`);
+      h+=`<p class="small" style="margin-top:12px">${L.exportLine}</p>`}
+  } else if(state.tab==="People"){
+    h+=`<p class="small">${L.peopleNote}</p>`;
+    PEOPLE.filter(p=>!state.sel.length||state.sel.includes(p.theme)).sort((a,b)=>a.near-b.near).slice(0,14).forEach(p=>h+=`<div class="item"><span class="sw" style="background:${TH[p.theme].color}"></span><div><div class="t">${p.name}</div><div class="m">${L.nPapersDir(p.n,DIRECTIONS[p.dir].name)}<br>${p.cites?`<span class="tag cit">${L.citesMe(p.cites)}</span>`:""}${p.hops?`<span class="tag">${L.hops(p.hops)}</span>`:""}</div></div></div>`);
+  } else {
+    h+=`<div class="h">${L.momentum}</div><p class="small">${L.momentumNote}</p>`;
+    DIRECTIONS.filter(d=>!state.sel.length||state.sel.includes(d.theme)).sort((a,b)=>b.rr-a.rr).forEach(d=>{const up=d.lo>1;h+=`<div class="row"><span style="color:${TH[d.theme].color};font-weight:600">${d.name}</span><span class="small">${d.rr.toFixed(2)}× [${d.lo.toFixed(2)}, ${d.hi.toFixed(2)}]</span><span>${up?"▲":"·"}</span></div>`});
+    h+=`<div class="h">${L.white}</div><p class="small">${L.whiteNote}</p>`;
+    const nT=Object.fromEntries(THEMES.map(t=>[t.id,P.filter(p=>p.themes.includes(t.id)).length]));
+    h+=`<table class="m"><tr><th></th>${THEMES.map(t=>`<th style="color:${t.color}" title="${t.name}">${t.abbr}</th>`).join("")}</tr>`;
+    THEMES.forEach(s=>{h+=`<tr><th style="color:${s.color}" title="${s.name}">${s.abbr}</th>`;THEMES.forEach(t=>{if(s.id===t.id){h+=`<td style="background:#eef1f5"></td>`;return}const o=P.filter(p=>p.themes.includes(s.id)&&p.themes.includes(t.id)).length,e=nT[s.id]*nT[t.id]/N;const r=(o+.5)/(e+.5);const mine=ANCHORS.some(a=>a.themes.includes(s.id)&&a.themes.includes(t.id));h+=`<td title="${L.cellTitle(o,r.toFixed(2))}" style="background:rgba(59,111,182,${Math.min(.85,r/2.2)});color:${r>1.1?"#fff":"#33475b"}">${mine?"◆":""}</td>`});h+=`</tr>`});
+    h+=`</table>`;
+  }
+  pane.innerHTML=h;
+  typeset(pane);
+  pane.querySelectorAll("[data-p]").forEach(el=>el.onclick=()=>flyTo(P[+el.dataset.p]));
+  pane.querySelectorAll("[data-a]").forEach(el=>el.onclick=()=>{state.anchor=+el.dataset.a;renderPanel()});
+}
+renderPanel();
+typeset(document.querySelector("header"));
+if(document.fonts)document.fonts.ready.then(()=>typeset(document.body));
+</script>
+</body>
+</html>

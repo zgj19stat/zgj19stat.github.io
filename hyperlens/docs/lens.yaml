@@ -1,0 +1,210 @@
+# Hyperlens configuration. Single source of truth for the lens.
+# Terms (used with one meaning in code, data and UI):
+#   anchor    one of the owner's works; the lens shows the anchors at its centre
+#   theme     a hyperedge of the homepage research map; a paper may belong to several themes
+#   exemplar  an external paper typical of a theme; proposed by the pipeline, kept or removed by the owner
+#   field     all papers the pipeline has collected and kept
+#   depth     a number in [0, 1]; 0 = as close to an anchor as possible, 1 = edge of the field
+#   ring      core / near / outer band of depth
+#   direction a cluster of papers inside one theme, found by the pipeline
+
+repository:
+  name: zgj19stat/zgj19stat.github.io
+  default_branch: master
+  data_branch: hyperlens-data
+  deploy: github_actions        # same actions/jekyll-build-pages@v1 build as today; SPEC 3.2
+
+site:
+  data_url: /hyperlens/data/   # where the Pages workflow places site data; shared by both languages
+  languages:
+    en:
+      path: /hyperlens/
+      title: Hyperlens
+      tagline: The research community, seen through my research hypergraph.
+      nav_label: Hyperlens       # after "Research"
+    zh:
+      path: /cn/hyperlens/
+      title: 超透镜
+      tagline: 透过我的研究超图，看整个学术社区。
+      nav_label: 超透镜           # after "学术研究"
+  # On the Chinese page, theme names, anchor labels and titles, paper titles, author names and
+  # venues stay in English, as on the homepage's Chinese research page.
+
+owner:
+  name: Guojun Zhu
+  homepage: https://zgj19stat.github.io/
+  orcid: 0009-0004-3743-5937
+  openalex_author: null        # TODO(pipeline): resolve from ORCID at M0 and write here
+  google_scholar: xZA5QYMAAAAJ
+
+themes:   # order = order around the lens; neighbours share anchors
+  - id: transfer
+    name: Transfer Learning
+    color: "#5DA9E9"
+    scope: >-
+      Borrowing information across related sources, tasks or populations: statistical transfer
+      learning for high-dimensional and graphical models, transfer under label noise, federated and
+      class-incremental learning, multimodal prediction with blockwise missing data.
+    scope_zh: 在相关的数据源、任务或人群之间借用信息：高维模型与图模型中的统计迁移学习，标签噪声下的迁移，联邦学习与类增量学习，分块缺失下的多模态预测。
+    keywords: [transfer learning, information transfer, knowledge transfer, label noise,
+               federated learning, class-incremental, blockwise missing, multimodal prediction]
+  - id: multisource
+    name: Multi-source Data
+    color: "#3CC6B5"
+    scope: >-
+      Learning from multiple heterogeneous sources: invariant representations, robust and efficient
+      multi-source estimation, data fusion, distributed and federated settings.
+    scope_zh: 从多个异质数据源中学习：不变表示，稳健且高效的多源估计，数据融合，分布式与联邦场景。
+    keywords: [multi-source, heterogeneous data, data fusion, invariant representation,
+               integrative analysis, distributed learning]
+  - id: generalization
+    name: Generalization
+    color: "#F2C14E"
+    scope: >-
+      Domain generalization: learning from several training domains a predictor that still works
+      on unseen domains; invariance and reweighting under distribution shift; spurious correlation
+      and shortcut learning, including harness evolution that overfits task-specific shortcuts.
+    scope_zh: 域泛化：从若干训练域学到在未见过的域上仍然有效的预测器；分布漂移下的不变性与重加权；虚假相关与捷径学习，包括在特定任务的捷径上过拟合的 harness 演化。
+    keywords: [domain generalization, out-of-distribution generalization, unseen domains,
+               distribution shift, invariant prediction, invariant risk minimization, reweighting,
+               spurious correlation, shortcut learning]
+  - id: mas
+    name: Multi-Agent System
+    color: "#F25F7A"
+    scope: >-
+      LLM-based multi-agent systems: decentralized coordination and self-organization, heterogeneous
+      agents and specialization, abstention and failure attribution, agent evaluation, harness
+      evolution.
+    scope_zh: 基于大语言模型的多智能体系统：去中心化协调与自组织，异质智能体与分工，拒答及其归因，失败归因，智能体评测，harness 演化。
+    keywords: [multi-agent system, LLM agents, decentralized coordination, self-organization,
+               heterogeneous agents, agent evaluation, failure attribution, abstention,
+               harness evolution, agent orchestration]
+  - id: lsm
+    name: Latent Space Model
+    color: "#A78BFA"
+    scope: >-
+      Latent space and embedding models for networks and hypergraphs: dynamic, time-varying and
+      functional latent space models, non-uniform and directed hypergraph embedding, disease
+      networks built from health records, statistical summaries of interacting agents.
+    scope_zh: 网络与超图的潜在空间模型和嵌入模型：动态、时变与函数型潜在空间模型，非均匀超图与有向超图的嵌入，由健康记录构建的疾病网络，交互智能体的统计摘要。
+    keywords: [latent space model, network embedding, dynamic network, time-varying network,
+               hypergraph, tensor representation, disease network]
+  - id: hub
+    name: Hub / Community Detection
+    color: "#F08A5D"
+    scope: >-
+      Detecting hubs and communities in graphical models, networks and hypergraphs, including
+      heterogeneous populations and distributed estimation.
+    scope_zh: 在图模型、网络与超图中检测枢纽节点与社区，包括异质人群与分布式估计。
+    keywords: [hub detection, community detection, stochastic block model, graphical model,
+               heterogeneous graphical model, hypergraph clustering]
+
+exemplars:   # optional for every theme; see SPEC Section 5.3
+  file: exemplars.yaml   # proposed once at M0 from the anchors' references; afterwards the owner
+                         # edits it by hand (delete entries, or add entries with source: owner)
+  auto_per_theme: 8
+
+anchors:  # the owner's works; key = map_label and homepage_id = id in the homepage's _data/publications.yml
+  - {key: LADDER, homepage_id: ladder, short: LADDER, themes: [multisource, generalization], status: manuscript,
+     title: "Chaos Is a LADDER: Domain Generalization Beyond Invariance via Reweighting", ids: {arxiv: "2607.26458"}}
+  - {key: MOSAIC, homepage_id: pattern-calibrated-multimodal-prediction, short: MOSAIC, themes: [transfer], status: manuscript,
+     title: "Pattern-Calibrated Multimodal Prediction under Blockwise Missingness", ids: {arxiv: "2607.01821"}}
+  - {key: Transfer-Label-Noise, homepage_id: information-transfer, short: TL-Noise, themes: [transfer], status: manuscript,
+     title: "Model-agnostic information transfer and fusion for classification with label noise", ids: {arxiv: "2604.25845"}}
+  - {key: STSA, homepage_id: federated-class-incremental-learning, short: STSA, themes: [transfer, multisource], status: published, venue: WWW 2026,
+     title: "Enhancing Federated Class-Incremental Learning via Spatial-Temporal Statistics Aggregation", ids: {doi: "10.1145/3774904.3792350"}}
+  - {key: STWGAN, homepage_id: conditional-generative-multisource, short: STWGAN, themes: [transfer, multisource], status: published, venue: AISTATS 2025,
+     title: "Conditional Generative Learning from Invariant Representations in Multi-Source: Robustness and Efficiency", ids: {pmlr: "v258/zhu25a"}}
+  - {key: Locally-Transfer, homepage_id: locally-transfer, short: Local-TL, themes: [transfer], status: manuscript,
+     title: "Beyond Overall Similarity: Element-Wise Local Transfer Learning for High-Dimensional Gaussian Graphical Models", ids: {}}
+  - {key: CINE, homepage_id: cine, short: CINE, themes: [lsm], status: manuscript,
+     title: "Cross-Order Information-Guided Estimation for Non-Uniform Hypergraphs", ids: {arxiv: "2611.32430"}}
+  - {key: LUMEN, homepage_id: joint-disease-interconnections, short: LUMEN, themes: [lsm, hub], status: manuscript,
+     title: "Joint Latent Space Modeling of Time-Varying Disease Interconnections and Trends: Analysis of the Taiwan Health Insurance Research Database", ids: {}}
+  - {key: FOLD, homepage_id: directed-hypergraphs, short: FOLD, themes: [lsm, hub], status: manuscript,
+     title: "Directed hypergraphs: tensor representation, embedding modeling, and community detection", ids: {arxiv: "2611.29655"}}
+  - {key: Distributed Hub, homepage_id: distributed-hub-detection, short: D-Hub, themes: [transfer, hub, multisource], status: manuscript,
+     title: "Distributed Hub Detection in Heterogeneous Graphical Models", ids: {}}
+  - {key: FLSM, homepage_id: functional-latent-space-model, short: FLSM, themes: [lsm], status: published, venue: Biometrics 2026,
+     title: "A Functional Latent Space Model for Time-varying Networks with Applications to Clinical Outcomes Data", ids: {doi: "10.1093/biomtc/ujag205"}}
+  - {key: MTFLSM, homepage_id: disease-network, short: MTFLSM, themes: [lsm], status: published, venue: AOAS 2026,
+     title: "Latent Space Modeling for Human Disease Network With Temporal Variations: Analysis of Medicare Data", ids: {doi: "10.1214/25-AOAS2121"}}
+  - {key: WHOA, homepage_id: whoa, short: WHOA, themes: [mas], status: manuscript,
+     title: "Can't Be Done or Can't Do? Attributing Abstention in Decentralized Heterogeneous Multi-Agent Systems", ids: {arxiv: "2612.10746"}}
+  - {key: AgentCue, homepage_id: agent-cue, short: AgentCue, themes: [lsm, mas], status: manuscript,
+     title: "AgentCue: Statistical Summaries for Guiding Decentralized Multi-Agent Self-Organization", ids: {arxiv: "2610.16621"}}
+  - {key: CHASE, homepage_id: bad-genius-harness-evolution, short: CHASE, themes: [generalization, mas], status: manuscript,
+     title: "Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts", ids: {arxiv: "2609.18366"}}
+# Anchors without identifiers (Locally-Transfer, LUMEN, Distributed Hub) are embedded from title
+# plus the abstract in hyperlens/abstracts/<key>.txt, which the owner supplies to the coding agent
+# (TODO(owner)). Status follows the homepage's stage: published / manuscript; Chinese 已发表 / 手稿.
+
+people_always_screened:   # co-authors on the homepage; resolve to OpenAlex IDs at M0
+  - Sanguo Zhang
+  - Mingyang Ren
+  - Doudou Zhou
+  - Shuangge Ma
+  - Hao Mei
+
+sources:
+  since: 2023-01-01
+  arxiv:
+    full_categories: [stat.ME, stat.ML, stat.AP, stat.TH, stat.CO, cs.MA, cs.SI]
+    keyword_gated_categories: [cs.LG, cs.AI, cs.CL]   # theme keywords must match title or abstract
+  journals:   # Crossref, by ISSN; TODO(pipeline): fill ISSNs at M0
+    - Annals of Statistics
+    - Journal of the American Statistical Association
+    - Journal of the Royal Statistical Society Series B
+    - Biometrika
+    - Biometrics
+    - Annals of Applied Statistics
+    - Journal of Computational and Graphical Statistics
+    - Journal of Machine Learning Research
+    - Statistica Sinica
+    - Electronic Journal of Statistics
+    - Science China Mathematics
+  conferences: [NeurIPS, ICML, ICLR, AISTATS, WWW, KDD, AAMAS, COLM, ACL, EMNLP]   # M5
+  contact_email: zgj19stat@gmail.com   # owner's consent 2026-12-09; User-Agent of all requests,
+                                       # mailto for OpenAlex and Crossref; already public on the homepage
+
+embedding:
+  model: sentence-transformers/allenai-specter   # one model for everything; changing it means re-embedding all
+  text: "{title} [SEP] {abstract}"
+
+scoring:
+  lambda: 0.9          # damping for similarity to included core papers
+  gate_quantile: 0.05  # tau_t = this quantile of s_t over citation-linked included papers of theme t
+  tau_default: 0.80    # used until 30 citation-linked papers exist in a theme
+  softmax_temperature: 0.02
+  top_anchors: 3
+  ring_cuts: [0.27, 0.57]
+  keep_months_outer_ring: 36   # outer-ring papers older than this leave the site data (kept in state)
+
+geometry:   # world units; the front end scales to the viewport
+  lens_radius: 245
+  field_radius: 630
+  theme_centre_radius: 128
+  anchor_spacing: 29
+
+llm:
+  backends:
+    claude_code:
+      enabled: true
+      where: github_actions            # optional: runs only if the secret CLAUDE_CODE_OAUTH_TOKEN exists;
+                                       # then right after the daily collection
+      models: {judge: haiku, card: sonnet, name: sonnet, brief: sonnet}   # every task writes en and zh text
+      daily_calls: {judge: 12, card: 15, name: 0, brief: 1}
+    codex:
+      enabled: true                    # owner's decision 2026-12-09: once a day
+      where: owner_computer            # ChatGPT sign-in stays on that machine
+      run_at: "11:47"                  # local time (UTC+8); launchd / Task Scheduler / systemd timer, catches up after sleep
+      models: {judge: default, card: default, name: default, brief: default}
+      daily_calls: {judge: 12, card: 15, name: 0, brief: 1}
+  judge_batch_size: 20
+  prompt_version: 1
+  fail_open: true   # the site updates without LLM results; unjudged papers are drawn hollow
+
+schedule:
+  collect_cron: "17 2 * * *"   # 02:17 UTC daily, after the arXiv announcement
+  directions: monthly
+  audit: weekly

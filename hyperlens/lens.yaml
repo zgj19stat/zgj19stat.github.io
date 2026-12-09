@@ -1,0 +1,181 @@
+# Hyperlens configuration. Homepage works, stages, links and theme membership come from _data/publications.yml.
+# Terms (used with one meaning in code, data and UI):
+#   anchor    one of the owner's works; the lens shows the anchors at its centre
+#   theme     a hyperedge of the homepage research map; a paper may belong to several themes
+#   exemplar  an external paper typical of a theme; proposed by the pipeline, kept or removed by the owner
+#   field     all papers the pipeline has collected and kept
+#   depth     a number in [0, 1]; 0 = as close to an anchor as possible, 1 = edge of the field
+#   ring      core / near / outer band of depth
+#   direction a cluster of papers inside one theme, found by the pipeline
+
+repository:
+  name: zgj19stat/zgj19stat.github.io
+  default_branch: master
+  data_branch: hyperlens-data
+  deploy: github_actions        # same actions/jekyll-build-pages@v1 build as today; SPEC 3.2
+
+site:
+  data_url: /hyperlens/data/   # where the Pages workflow places site data; shared by both languages
+  languages:
+    en:
+      path: /hyperlens/
+      title: Hyperlens
+      tagline: The research community, seen through my research hypergraph.
+      nav_label: Hyperlens       # after "Research"
+    zh:
+      path: /cn/hyperlens/
+      title: 超透镜
+      tagline: 透过我的研究超图，看整个学术社区。
+      nav_label: 超透镜           # after "学术研究"
+  # On the Chinese page, theme names, anchor labels and titles, paper titles, author names and
+  # venues stay in English, as on the homepage's Chinese research page.
+
+owner:
+  name: Guojun Zhu
+  homepage: https://zgj19stat.github.io/
+  orcid: 0009-0004-3743-5937
+  openalex_author: https://openalex.org/A5167105877
+  google_scholar: xZA5QYMAAAAJ
+
+themes:   # order = order around the lens; neighbours share anchors
+  - id: transfer
+    name: Transfer Learning
+    color: "#5DA9E9"
+    scope: >-
+      Borrowing information across related sources, tasks or populations: statistical transfer
+      learning for high-dimensional and graphical models, transfer under label noise, federated and
+      class-incremental learning, multimodal prediction with blockwise missing data.
+    scope_zh: 在相关的数据源、任务或人群之间借用信息：高维模型与图模型中的统计迁移学习，标签噪声下的迁移，联邦学习与类增量学习，分块缺失下的多模态预测。
+    keywords: [transfer learning, information transfer, knowledge transfer, label noise,
+               federated learning, class-incremental, blockwise missing, multimodal prediction]
+  - id: multisource
+    name: Multi-source Data
+    color: "#3CC6B5"
+    scope: >-
+      Learning from multiple heterogeneous sources: invariant representations, robust and efficient
+      multi-source estimation, data fusion, distributed and federated settings.
+    scope_zh: 从多个异质数据源中学习：不变表示，稳健且高效的多源估计，数据融合，分布式与联邦场景。
+    keywords: [multi-source, heterogeneous data, data fusion, invariant representation,
+               integrative analysis, distributed learning]
+  - id: generalization
+    name: Generalization
+    color: "#F2C14E"
+    scope: >-
+      Domain generalization: learning from several training domains a predictor that still works
+      on unseen domains; invariance and reweighting under distribution shift; spurious correlation
+      and shortcut learning, including harness evolution that overfits task-specific shortcuts.
+    scope_zh: 域泛化：从若干训练域学到在未见过的域上仍然有效的预测器；分布漂移下的不变性与重加权；虚假相关与捷径学习，包括在特定任务的捷径上过拟合的 harness 演化。
+    keywords: [domain generalization, out-of-distribution generalization, unseen domains,
+               distribution shift, invariant prediction, invariant risk minimization, reweighting,
+               spurious correlation, shortcut learning]
+  - id: mas
+    name: Multi-Agent System
+    color: "#F25F7A"
+    scope: >-
+      LLM-based multi-agent systems: decentralized coordination and self-organization, heterogeneous
+      agents and specialization, abstention and failure attribution, agent evaluation, harness
+      evolution.
+    scope_zh: 基于大语言模型的多智能体系统：去中心化协调与自组织，异质智能体与分工，拒答及其归因，失败归因，智能体评测，harness 演化。
+    keywords: [multi-agent system, LLM agents, decentralized coordination, self-organization,
+               heterogeneous agents, agent evaluation, failure attribution, abstention,
+               harness evolution, agent orchestration]
+  - id: lsm
+    name: Latent Space Model
+    color: "#A78BFA"
+    scope: >-
+      Latent space and embedding models for networks and hypergraphs: dynamic, time-varying and
+      functional latent space models, non-uniform and directed hypergraph embedding, disease
+      networks built from health records, statistical summaries of interacting agents.
+    scope_zh: 网络与超图的潜在空间模型和嵌入模型：动态、时变与函数型潜在空间模型，非均匀超图与有向超图的嵌入，由健康记录构建的疾病网络，交互智能体的统计摘要。
+    keywords: [latent space model, network embedding, dynamic network, time-varying network,
+               hypergraph, tensor representation, disease network]
+  - id: hub
+    name: Hub / Community Detection
+    color: "#F08A5D"
+    scope: >-
+      Detecting hubs and communities in graphical models, networks and hypergraphs, including
+      heterogeneous populations and distributed estimation.
+    scope_zh: 在图模型、网络与超图中检测枢纽节点与社区，包括异质人群与分布式估计。
+    keywords: [hub detection, community detection, stochastic block model, graphical model,
+               heterogeneous graphical model, hypergraph clustering]
+
+exemplars:   # optional for every theme; see SPEC Section 5.3
+  file: exemplars.yaml   # proposed once at M0 from the anchors' references; afterwards the owner
+                         # edits it by hand (delete entries, or add entries with source: owner)
+  auto_per_theme: 8
+
+# Optional short labels for the lens. Resolve all works and their themes from the homepage.
+anchor_short_labels:
+  information-transfer: TL-Noise
+  locally-transfer: Local-TL
+  distributed-hub-detection: D-Hub
+
+people_always_screened:
+  Sanguo Zhang: {id: https://openalex.org/A5112303422, orcid: https://orcid.org/0000-0001-5931-8177}
+  Mingyang Ren: {id: https://openalex.org/A5060917360, orcid: https://orcid.org/0000-0002-8061-9940}
+  Doudou Zhou: {id: https://openalex.org/A5004052573, orcid: https://orcid.org/0000-0002-0830-2287}
+  Shuangge Ma: {id: https://openalex.org/A5070916971, orcid: https://orcid.org/0000-0001-9001-4999}
+  Hao Mei: {id: https://openalex.org/A5101471584, orcid: https://orcid.org/0000-0002-1083-9542}
+
+sources:
+  since: 2023-01-01
+  arxiv:
+    full_categories: [stat.ME, stat.ML, stat.AP, stat.TH, stat.CO, cs.MA, cs.SI]
+    keyword_gated_categories: [cs.LG, cs.AI, cs.CL]   # theme keywords must match title or abstract
+  journals:   # Current print/electronic ISSNs registered with Crossref
+    Annals of Statistics: ['0090-5364', '2168-8966']
+    Journal of the American Statistical Association: ['0162-1459', '1537-274X']
+    Journal of the Royal Statistical Society Series B: ['1369-7412', '1467-9868']
+    Biometrika: ['0006-3444', '1464-3510']
+    Biometrics: ['0006-341X', '1541-0420']
+    Annals of Applied Statistics: ['1932-6157', '1941-7330']
+    Journal of Computational and Graphical Statistics: ['1061-8600', '1537-2715']
+    Journal of Machine Learning Research: ['1532-4435']
+    Statistica Sinica: ['1017-0405']
+    Electronic Journal of Statistics: ['1935-7524']
+    Science China Mathematics: ['1674-7283', '1869-1862']
+  conferences: [NeurIPS, ICML, ICLR, AISTATS, WWW, KDD, AAMAS, COLM, ACL, EMNLP]   # M5
+  contact_email: zgj19stat@gmail.com   # owner's consent 2026-12-09; User-Agent of all requests,
+                                       # mailto for OpenAlex and Crossref; already public on the homepage
+
+embedding:
+  model: sentence-transformers/allenai-specter   # one model for everything; changing it means re-embedding all
+  text: "{title} [SEP] {abstract}"
+
+scoring:
+  lambda: 0.9          # damping for similarity to included core papers
+  gate_quantile: 0.05  # tau_t = this quantile of s_t over citation-linked included papers of theme t
+  tau_default: 0.80    # used until 30 citation-linked papers exist in a theme
+  softmax_temperature: 0.02
+  top_anchors: 3
+  ring_cuts: [0.27, 0.57]
+  keep_months_outer_ring: 36   # outer-ring papers older than this leave the site data (kept in state)
+
+geometry:   # world units; the front end scales to the viewport
+  lens_radius: 245
+  field_radius: 630
+  theme_centre_radius: 128
+  anchor_spacing: 29
+
+llm:
+  backends:
+    claude_code:
+      enabled: true
+      where: github_actions            # optional: runs only if the secret CLAUDE_CODE_OAUTH_TOKEN exists;
+                                       # then right after the daily collection
+      models: {judge: haiku, card: sonnet, name: sonnet, brief: sonnet}   # every task writes en and zh text
+      daily_calls: {judge: 12, card: 15, name: 0, brief: 1}
+    codex:
+      enabled: true                    # owner's decision 2026-12-09: once a day
+      where: owner_computer            # ChatGPT sign-in stays on that machine
+      run_at: "11:47"                  # local time (UTC+8); launchd / Task Scheduler / systemd timer, catches up after sleep
+      models: {judge: default, card: default, name: default, brief: default}
+      daily_calls: {judge: 12, card: 15, name: 0, brief: 1}
+  judge_batch_size: 20
+  prompt_version: 1
+  fail_open: true   # the site updates without LLM results; unjudged papers are drawn hollow
+
+schedule:
+  collect_cron: "17 2 * * *"   # 02:17 UTC daily, after the arXiv announcement
+  directions: monthly
+  audit: weekly
