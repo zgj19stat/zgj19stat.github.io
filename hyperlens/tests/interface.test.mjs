@@ -7,7 +7,7 @@ async function source(name) {
   return import("data:text/javascript;base64," + (await readFile(file)).toString("base64"));
 }
 const { copy, monthLabel } = await source("i18n");
-const { rows, matches, safeUrl, bibtex } = await source("data");
+const { rows, matches, safeUrl, bibtex, timelineSteps } = await source("data");
 function keys(obj, prefix = "") {
   return Object.entries(obj)
     .flatMap(([key, v]) => {
@@ -55,4 +55,24 @@ test("External links and citation exports handle real metadata as text", () => {
   assert.match(bib, /One and Two/);
   assert.match(bib, /year = \{2026\}/);
   assert.match(bib, /title = \{A test\}/);
+});
+
+test("Playback skips empty periods and reveals a dense month by actual paper dates", () => {
+  const points = [2, 2, 3, 8].map((day) => ({
+    month: 47,
+    day,
+    time: 47 + (day - 1) / 32,
+    mask: 1,
+  }));
+  const steps = timelineSteps(points);
+  assert.deepEqual(
+    steps.map((s) => s.day),
+    [2, 3, 8],
+  );
+  assert.deepEqual(
+    steps.map((s) => points.filter((p) => matches(p, [], s.at)).length),
+    [2, 3, 4],
+  );
+  assert.deepEqual(timelineSteps([{ month: 47 }, { month: 47 }]), [{ month: 47, at: 47 }]);
+  assert.deepEqual(timelineSteps([]), []);
 });

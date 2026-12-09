@@ -83,13 +83,37 @@ export function details(dialog, store, model, L, lang) {
       if (p.judgement) {
         const why =
           p.judgement["why_" + lang] || (p.judgement.why_en && "EN · " + p.judgement.why_en);
-        section(L.relation[p.judgement.relation] || L.detail, why);
+        if (p.assessment?.basis === "title") body.append(prose("p", "hl-meta", L.titleAssessment));
+        section(L.relatedTo + " · " + p.judgement.closest_anchor, why);
+        body.append(
+          prose(
+            "p",
+            "hl-meta",
+            L.grade + " " + p.judgement.grade + "/3 · " + L.relation[p.judgement.relation],
+          ),
+        );
       } else body.append(prose("p", "hl-meta", L.pending));
       if (p.card) {
         const card = p.card[lang] || p.card.en;
-        if (card)
-          for (const [key, label] of Object.entries(L.cardFields))
-            section(label, card[key] && (p.card[lang] ? "" : "EN · ") + card[key]);
+        if (card) {
+          body.append(prose("h3", "", L.guideTitle));
+          const src = safeUrl(p.card.url);
+          if (src) body.append(link(L.basis[p.card.basis], src));
+          section(L.readFirst, card.read_first);
+          for (const [key, label] of Object.entries(L.cardFields)) {
+            const basis = L.basis[p.card.source?.[key]];
+            section(basis ? label + " · " + basis : label, card[key]);
+          }
+          section(L.models, p.card.models_used?.join(", "));
+          const resources = el("div", "hl-links");
+          for (const [label, url] of [
+            [L.code, p.card.code_url],
+            ...(p.card.data_urls || []).map((u) => [L.data, u]),
+          ]) {
+            if (safeUrl(url)) resources.append(link(label, safeUrl(url)));
+          }
+          if (resources.childElementCount) body.append(resources);
+        }
       }
       if (p.abstract_source === "arXiv") section(L.abstract, p.abstract);
       for (const c of p.contexts || [])
@@ -195,12 +219,45 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
       if (state.tab === "today") {
         stats(panel, L.stats, [
           visible.filter((p) => p.flags & 2).length,
-          visible.filter((p) => p.month === state.month).length,
+          visible.filter((p) => p.month === Math.floor(state.month)).length,
           visible.filter((p) => p.flags & 4).length,
         ]);
         const brief = today["brief_" + lang] || (today.brief_en && "EN · " + today.brief_en);
-        if (brief) panel.append(prose("p", "", brief));
+        if (brief && state.month === state.latest && !state.selected.length) {
+          const sentences = today.sentences || [];
+          if (sentences.length) {
+            const digest = el("details", "hl-digest");
+            digest.append(el("summary", "", L.digest));
+            digest.ontoggle = () => typeset(digest);
+            for (const s of sentences) {
+              const line = prose("p", "", s[lang]);
+              digest.append(line);
+              for (const id of s.ids.filter((id) => byId.has(id))) {
+                const ref = button(L.open, () => open(id), "hl-more");
+                ref.dataset.paper = id;
+                digest.append(ref);
+              }
+            }
+            panel.append(digest);
+          } else panel.append(prose("p", "", brief));
+        }
         const jobs = [];
+        const guides = visible
+          .filter((p) => p.flags & 16)
+          .sort((a, b) => a.ring - b.ring || b.time - a.time);
+        if (guides.length) {
+          const group = el("section", "hl-group");
+          group.append(prose("h3", "", L.dailyGuides));
+          panel.append(group);
+          jobs.push(
+            paperList(
+              group,
+              guides.map((p) => p.id),
+              3,
+              version,
+            ),
+          );
+        }
         for (const a of lens.anchors) {
           const group = (today.groups[a.key] || [])
             .filter((id) => ids.has(id))
@@ -259,7 +316,7 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
           [L.core, L.last3, L.citeIt],
           [
             beam.filter((p) => p.ring === 0).length,
-            beam.filter((p) => p.month > state.month - 3).length,
+            beam.filter((p) => p.month > Math.floor(state.month) - 3).length,
             citing.length,
           ],
         );

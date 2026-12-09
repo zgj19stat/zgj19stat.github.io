@@ -42,6 +42,8 @@ export function rows(columns, themes) {
       second: columns.theme2?.[i] ?? fallback[1] ?? -1,
       anchor: columns.a1[i],
       month: columns.month[i],
+      day: columns.day?.[i],
+      time: columns.month[i] + ((columns.day?.[i] || 1) - 1) / 32,
       flags: columns.flags[i],
       dir: columns.dir[i],
     };
@@ -49,7 +51,7 @@ export function rows(columns, themes) {
 }
 
 export function matches(p, selected, month) {
-  return p.month <= month && selected.every((bit) => (p.mask & (1 << bit)) !== 0);
+  return (p.time ?? p.month) <= month && selected.every((bit) => (p.mask & (1 << bit)) !== 0);
 }
 
 export function safeUrl(value) {
@@ -85,4 +87,27 @@ export function bibtex(p) {
       .join(",\n") +
     "\n}\n"
   );
+}
+
+// Playback visits observed dates. Dense months open day by day even in a long archive.
+export function timelineSteps(points) {
+  const months = new Map();
+  for (const point of points) {
+    if (!months.has(point.month)) months.set(point.month, []);
+    months.get(point.month).push(point);
+  }
+  const steps = [];
+  for (const [month, papers] of [...months].sort((a, b) => a[0] - b[0])) {
+    const daily = (months.size <= 2 || papers.length >= 80) && papers.every((p) => p.day);
+    if (daily) {
+      for (const day of [...new Set(papers.map((p) => p.day))].sort((a, b) => a - b))
+        steps.push({ month, day, at: month + (day - 1) / 32 });
+    } else {
+      steps.push({
+        month,
+        at: papers.reduce((t, p) => Math.max(t, p.time ?? month), month),
+      });
+    }
+  }
+  return steps;
 }

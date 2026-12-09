@@ -64,6 +64,9 @@ def export(snapshot, vectors, output):
     state = output / "state"
     write_json(state / "records.json", records)
     shutil.copyfile(snapshot / "versions.json", state / "versions.json")
+    for name in ("enrichment.json", "anchor-abstracts.json"):
+        if (snapshot / name).is_file():
+            shutil.copyfile(snapshot / name, state / name)
     for ref in sorted({p["embedding"] for p in records}):
         if not re.fullmatch(REVISION + r"/[0-9a-f]{64}\.f16", ref):
             raise ValueError("Invalid vector reference")

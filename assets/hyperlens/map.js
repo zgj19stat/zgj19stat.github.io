@@ -210,12 +210,14 @@ export function field(view, model, state, strings, store, onWork, onPaper) {
       ctx.fill();
     }
     const phase = (now - pulseStart) / 1600;
+    const fade = reduced.matches ? 1 : Math.min(1, Math.max(0, (now - transitionStart) / 380));
     for (const p of points) {
-      if (p.month > state.month) continue;
+      if (p.time > state.month) continue;
       const match = matches(p, state.selected, state.month);
       if (!match && state.selected.length === 2) continue;
       const bright = match && (!state.work || anchors[p.anchor].key === state.work);
       ctx.globalAlpha = bright ? Math.max(0.35, 1 - (state.month - p.month) * 0.025) : 0.075;
+      if (p.time > priorTime) ctx.globalAlpha *= fade;
       const rad = ([3.2, 2.4, 1.75][p.ring] * Math.pow(transform.k, 0.25)) / scale;
       const primary = themes[p.first].color;
       arc(p.x, p.y, rad);
@@ -282,12 +284,20 @@ export function field(view, model, state, strings, store, onWork, onPaper) {
       layoutLabels();
       boxesDirty = false;
     }
-    if (!reduced.matches && phase < 1) schedule();
+    if (!reduced.matches && (phase < 1 || fade < 1)) schedule();
   }
   function schedule() {
     if (!raf) raf = requestAnimationFrame(draw);
   }
+  let lastTime = state.month,
+    priorTime = state.month,
+    transitionStart = -Infinity;
   function refresh() {
+    if (lastTime !== state.month) {
+      priorTime = lastTime;
+      lastTime = state.month;
+      transitionStart = performance.now();
+    }
     tree = d3.quadtree(
       points.filter((p) => matches(p, state.selected, state.month)),
       (p) => p.x,

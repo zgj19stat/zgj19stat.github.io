@@ -1,5 +1,5 @@
 import { copy, monthLabel, dateLabel } from "./i18n.js";
-import { snapshot, rows, matches } from "./data.js";
+import { snapshot, rows, matches, timelineSteps } from "./data.js";
 import { field } from "./map.js";
 import { sidePanel, details } from "./panel.js";
 import { el, prose, button } from "./ui.js";
@@ -19,7 +19,13 @@ async function start() {
       ["meta", "lens", "points", "today"].map((k) => store.get(k + ".json")),
     );
     const points = rows(columns, lens.themes);
-    mount({ meta, lens, points, today, byId: new Map(points.map((p) => [p.id, p])) });
+    mount({
+      meta,
+      lens,
+      points,
+      today,
+      byId: new Map(points.map((p) => [p.id, p])),
+    });
   } catch {
     app.replaceChildren(prose("p", "", L.failed), button(L.retry, start));
   } finally {
@@ -29,12 +35,17 @@ async function start() {
 
 function mount(model) {
   const { meta, lens, points } = model;
-  const date = new Date(),
-    latest = points.reduce(
-      (last, p) => Math.max(last, p.month),
-      (date.getUTCFullYear() - 2023) * 12 + date.getUTCMonth(),
-    );
-  const state = { selected: [], month: latest, latest, tab: "today", work: null, fog: true };
+  const steps = timelineSteps(points);
+  const latest = steps.at(-1)?.at ?? 0;
+  let stepIndex = Math.max(0, steps.length - 1);
+  const state = {
+    selected: [],
+    month: latest,
+    latest,
+    tab: "today",
+    work: null,
+    fog: true,
+  };
   const intro = root.querySelector("[data-intro]");
   intro.dataset.type = "";
   intro.textContent = L.intro(lens.anchors.length);
@@ -65,8 +76,8 @@ function mount(model) {
   time.type = "range";
   time.id = "hl-month";
   time.min = 0;
-  time.max = latest;
-  time.value = latest;
+  time.max = stepIndex;
+  time.value = stepIndex;
   time.setAttribute("aria-label", L.time);
   month.htmlFor = time.id;
   let timer;
@@ -77,13 +88,13 @@ function mount(model) {
         stop();
         return;
       }
-      if (state.month >= latest) setMonth(0);
+      if (stepIndex === steps.length - 1) setStep(0);
       play.textContent = L.pause;
       play.setAttribute("aria-pressed", "true");
       timer = setInterval(() => {
-        setMonth(state.month + 1);
-        if (state.month >= latest) stop();
-      }, 650);
+        setStep(stepIndex + 1);
+        if (stepIndex === steps.length - 1) stop();
+      }, 1050);
     },
     "hl-play",
   );
@@ -95,8 +106,9 @@ function mount(model) {
   }
   time.oninput = () => {
     stop();
-    setMonth(Number(time.value));
+    setStep(Number(time.value));
   };
+  play.hidden = time.hidden = steps.length < 2;
   controls.append(play, time, month);
   const foot = el("footer", "hl-foot");
   const update = prose(
@@ -105,8 +117,14 @@ function mount(model) {
     [
       L.updated(dateLabel(meta.updated_at, L)),
       L.count(meta.counts.field),
-      L.judged(meta.counts.judged, meta.counts.field),
-    ].join(" · "),
+      meta.counts.screened == null
+        ? L.judged(meta.counts.judged)
+        : L.screened(meta.counts.screened, meta.counts.screening_pool),
+      meta.counts.screened_out ? L.screenedOut(meta.counts.screened_out) : null,
+      L.guides(meta.counts.cards || 0),
+    ]
+      .filter(Boolean)
+      .join(" · "),
   );
   const info = el("details"),
     summary = el("summary", "", L.about);
@@ -163,9 +181,10 @@ function mount(model) {
     tabs.append(b);
     return b;
   });
-  function setMonth(value) {
-    state.month = Math.max(0, Math.min(latest, value));
-    time.value = state.month;
+  function setStep(value) {
+    stepIndex = value;
+    state.month = steps[value].at;
+    time.value = value;
     refresh();
   }
   function selectWork(key) {
@@ -190,7 +209,12 @@ function mount(model) {
           : L.whole;
     status.textContent =
       mode + " · " + L.count(points.filter((p) => matches(p, state.selected, state.month)).length);
-    month.value = monthLabel(state.month, L);
+    const step = steps[stepIndex];
+    month.value = !step
+      ? ""
+      : step.day
+        ? dateLabel(Date.UTC(2023, step.month, step.day), L)
+        : monthLabel(step.month, L);
     time.setAttribute("aria-valuetext", month.value);
     map.refresh();
     renderPanel();

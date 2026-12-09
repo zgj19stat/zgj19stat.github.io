@@ -178,7 +178,17 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         tmp.mkdir()
         write_json(tmp / "versions.json", identities)
         write_json(tmp / "candidates.json", papers)
-        build(tmp / "site", cfg, themes, anchors, papers, field_start, end, primary["observed_at"], report)
+        from .enrich import load_notes, materialize
+        notes = load_notes(previous) if previous else {"papers": {}, "briefs": {}}
+        if previous and (previous / "state/enrichment.json").exists():
+            write_json(tmp / "enrichment.json", notes)
+        write_json(tmp / "anchor-abstracts.json", {
+            a["key"]: a["abstract"] for a in anchors
+            if a.get("abstract_source", "").startswith("https://arxiv.org/abs/")
+               or a.get("abstract_source") == "owner"
+        })
+        build(tmp / "site", cfg, themes, anchors, materialize(papers, notes, cfg, thresholds),
+              field_start, end, primary["observed_at"], report, notes["briefs"].get(end))
         check = validate(tmp / "site", minimum)
         path = snapshots / (end + "-" + uuid4().hex[:12])
         os.rename(tmp, path)

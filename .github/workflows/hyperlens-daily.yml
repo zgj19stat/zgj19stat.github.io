@@ -51,16 +51,7 @@ jobs:
       - name: Publish one parentless snapshot
         id: publish
         working-directory: data
-        run: |
-          base=$(git rev-parse HEAD)
-          rsync -a --delete "$RUNNER_TEMP/next/site/" site/
-          rsync -a --delete "$RUNNER_TEMP/next/state/" state/
-          git add -A -- site state
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          snapshot=$(git commit-tree "$(git write-tree)" -m "Hyperlens snapshot $(date -u +%F)")
-          git push --force-with-lease="refs/heads/hyperlens-data:$base" origin "$snapshot:refs/heads/hyperlens-data"
-          echo "sha=$snapshot" >> "$GITHUB_OUTPUT"
+        run: sh "$GITHUB_WORKSPACE/source/hyperlens/scripts/publish-daily.sh" "$RUNNER_TEMP/next" "$GITHUB_WORKSPACE/source/hyperlens"
       - name: Archive the Monday snapshot
         working-directory: data
         env:

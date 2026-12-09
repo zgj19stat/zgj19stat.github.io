@@ -1,0 +1,60 @@
+name: Hyperlens enrich
+
+on:
+  workflow_run:
+    workflows: [Hyperlens daily]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyperlens
+  cancel-in-progress: false
+
+jobs:
+  available:
+    if: github.ref == 'refs/heads/master' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.detect.outputs.enabled }}
+    steps:
+      - id: detect
+        env:
+          TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then echo 'enabled=true' >> "$GITHUB_OUTPUT"; else echo 'enabled=false' >> "$GITHUB_OUTPUT"; fi
+  enrich:
+    needs: available
+    if: needs.available.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: hyperlens-data
+          path: data
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install reader dependencies
+        run: |
+          python -m pip install 'numpy>=1.24,<3' 'PyYAML>=6,<7' 'requests>=2.31,<3' 'beautifulsoup4>=4.12,<5'
+          npm install --global @anthropic-ai/claude-code
+          sudo apt-get update -qq && sudo apt-get install -y poppler-utils
+      - name: Generate and publish reading guides
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: python source/hyperlens/scripts/publish-enrichment.py --root source/hyperlens --backend claude_code --checkout data

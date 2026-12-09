@@ -152,7 +152,9 @@
 }
 #hyperlens .hl-month {
   white-space: nowrap;
-  min-width: 5.7em;
+  min-width: 8em;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 #hyperlens .hl-grid {
   display: grid;
@@ -487,5 +489,32 @@
   }
   #hyperlens .hl-dialog-body {
     padding: 1rem;
+  }
+}
+
+#hyperlens .hl-controls [hidden] {
+  display: none;
+}
+#hyperlens .hl-digest {
+  margin: 0.6rem 0;
+}
+#hyperlens .hl-digest summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+#hyperlens .hl-digest p {
+  margin: 0.65rem 0 0;
+}
+#hyperlens .hl-digest .hl-more {
+  display: inline;
+  padding: 0;
+  font-size: 0.7rem;
+}
+@media (max-width: 650px) {
+  #hyperlens .hl-toolbar {
+    flex-wrap: wrap;
+  }
+  #hyperlens .hl-controls {
+    max-width: 100%;
   }
 }
