@@ -2,7 +2,7 @@ name: Hyperlens daily
 
 on:
   schedule:
-    - cron: '17 2 * * *'
+    - cron: '16 2 * * *'
   workflow_dispatch:
 
 permissions:

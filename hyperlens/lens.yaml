@@ -176,6 +176,6 @@ llm:
   fail_open: true   # the site updates without LLM results; unjudged papers are drawn hollow
 
 schedule:
-  collect_cron: "17 2 * * *"   # 02:17 UTC daily, after the arXiv announcement
+  collect_cron: "16 2 * * *"   # Daily at 10:16 in Singapore (02:16 UTC)
   directions: monthly
   audit: weekly
