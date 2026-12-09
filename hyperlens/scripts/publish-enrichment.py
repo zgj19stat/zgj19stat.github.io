@@ -3,6 +3,7 @@
 import argparse
 import base64
 import fcntl
+from datetime import date, timedelta
 import json
 import os
 import subprocess
@@ -104,7 +105,8 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             and released["daily_calls"]["judge"] is None
         )
     base = git(data, "rev-parse", "HEAD")
-    version = yaml.safe_load((root / "lens.yaml").read_text())["llm"]["prompt_version"]
+    cfg = yaml.safe_load((root / "lens.yaml").read_text())
+    version = cfg["llm"]["prompt_version"]
     cache = state / ("pending-" + args.backend + ".json")
     ledger = data / "state/enrichment.json"
     if cache.is_file():
@@ -122,6 +124,25 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         print(f"Local assessment results saved to {cache}.", flush=True)
         sys.exit(0)
     added = json.loads(cache.read_bytes())
+    research_file = data / "state/research.json"
+    research_blob = None
+    original_records = git(data, "rev-parse", base + ":state/records.json")
+    original_research = research_file.read_bytes() if research_file.exists() else None
+    if args.backend == "codex" and not args.assess_only and research_file.exists():
+        from hyperlens import audit, directions
+
+        meta = json.loads((data / "site/meta.json").read_bytes())
+        end = date.fromisoformat(meta["window"]["end"])
+        monday = end - timedelta(days=(end.weekday() + 1) % 7 + 6)
+        jobs = [directions]
+        if monday >= date.fromisoformat(meta["window"]["start"]):
+            jobs.append(audit)
+        for job in jobs:
+            try:
+                job.refresh(root, data, cfg)
+            except (OSError, RuntimeError, ValueError, ImportError, subprocess.SubprocessError) as exc:
+                print(f"Research update deferred ({job.__name__}): {exc}", flush=True)
+        research_blob = research_file.read_bytes()
     for attempt in range(3):
         if attempt:
             git(data, "fetch", "--depth=1", "origin", "refs/heads/hyperlens-data")
@@ -130,6 +151,12 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             git(data, "checkout", "--detach", "--force", base)
             notes = combine(data, added, version)
             save(ledger, json.dumps(notes, ensure_ascii=False).encode())
+            if (
+                research_blob is not None
+                and git(data, "rev-parse", base + ":state/records.json") == original_records
+            ):
+                if research_file.exists() and research_file.read_bytes() == original_research:
+                    save(research_file, research_blob)
             rebuild(root, data, notes)
         git(data, "add", "--", "site", "state")
         tree = git(data, "write-tree")

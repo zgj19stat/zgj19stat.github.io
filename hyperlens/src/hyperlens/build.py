@@ -68,7 +68,17 @@ def feed(path, cfg, label, entries, now, zh):
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
-def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=None):
+def build(
+    site, cfg, themes, anchors, papers, start, end, now, report, brief=None, research=None, vectors=None
+):
+    from .research import assign_directions, fronts, month as month_index, people
+
+    selected = [p for p in papers if p["score"]["included"]]
+    research = research or {}
+    directions = research.get("directions", [])
+    membership = assign_directions(selected, directions, vectors)
+    direction_indices = {d["id"]: i for i, d in enumerate(directions)}
+    locations = {}
     theme_ids = list(themes)
     geom = layout(anchors, theme_ids, cfg["geometry"])
     public_anchors = [
@@ -83,19 +93,18 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=Non
         dict(
             themes=list(themes.values()),
             anchors=public_anchors,
-            directions=[],
+            directions=[{k: d[k] for k in ("id", "theme", "name", "name_zh")} for d in directions],
             ring_cuts=cfg["scoring"]["ring_cuts"],
             geometry=cfg["geometry"],
         ),
     )
-    selected = [p for p in papers if p["score"]["included"]]
     points = {c: [] for c in COLUMNS + RANK_COLUMNS + ["day"]}
     by_shard, beam, citing, new = (defaultdict(list) for _ in range(4))
     for p in selected:
         s, key = p["score"], p["id"]
         nearest = s["closest"]
         a1, a2 = [a["index"] for a in nearest[:2]]
-        x, y = position(key, s, geom, cfg)
+        x, y = locations[key] = position(key, s, geom, cfg)
         date_obj = date.fromisoformat(p["date"])
         flags = (int(p["new"]) << 1) | (int(bool(p["cites_anchors"])) << 2) | (int(p["published"]) << 3)
         row = [
@@ -104,7 +113,7 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=Non
             y,
             s["ring"],
             sum(1 << theme_ids.index(t) for t in s["themes"]),
-            -1,
+            direction_indices.get(membership.get(key), -1),
             a1,
             a2,
             (date_obj.year - 2023) * 12 + date_obj.month - 1,
@@ -142,6 +151,7 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=Non
             assessment=p.get("assessment"),
             card=p.get("card"),
             closest=nearest,
+            direction=membership.get(key),
             depth=s["depth"],
             themes=s["themes"],
         )
@@ -206,8 +216,34 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=Non
                 venues=dict(Counter(p["venue"] for p in ranked if p["venue"])),
             ),
         )
-    write_json(site / "people.json", dict(available=False, people=[]))
-    write_json(site / "fronts.json", dict(available=False, directions=[], white_space=None))
+    if research.get("enabled"):
+        write_json(
+            site / "people.json",
+            people(
+                selected,
+                locations,
+                membership,
+                cfg["owner"]["openalex_author"],
+                research.get("coauthors", []),
+                month_index(end),
+            ),
+        )
+        write_json(
+            site / "fronts.json",
+            fronts(
+                selected,
+                directions,
+                membership,
+                theme_ids,
+                anchors,
+                locations,
+                start,
+                end,
+            ),
+        )
+    else:
+        write_json(site / "people.json", dict(available=False, people=[]))
+        write_json(site / "fronts.json", dict(available=False, directions=[], white_space=None))
     write_json(
         site / "meta.json",
         dict(
@@ -229,7 +265,8 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=Non
             prompt_version=cfg["llm"]["prompt_version"],
             coverage=coverage,
             collection=report,
-            audit=None,
+            audit=research.get("audit"),
+            research=bool(research.get("enabled")),
         ),
     )
 

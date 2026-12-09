@@ -255,7 +255,7 @@ def test_failed_snapshot_preserves_last_successful_site(tmp_path, monkeypatch):
             return np.ones((len(rs), 2), dtype=np.float32)
 
     monkeypatch.setattr(
-        window, "collect", lambda *args: ([row("10.1234/visible")], [], {"warnings": [], "rows": {}})
+        window, "collect", lambda *args, **kwargs: ([row("10.1234/visible")], [], {"warnings": [], "rows": {}})
     )
     monkeypatch.setattr(window, "one_hop", lambda *args: ([], 0))
     args = (

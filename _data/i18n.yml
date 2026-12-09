@@ -22,6 +22,8 @@ en:
   timeline_description: "The same works arranged along a fixed research chronology."
   map_hint: "Hover or focus to explore · Select a work to view its entry"
   timeline_hint: "Hover or focus to inspect · Select a work to view its entry"
+  map_touch_hint: "Swipe sideways to explore · Tap a theme or paper"
+  timeline_touch_hint: "Swipe along the timeline · Tap a paper for details"
   themes: "Themes"
   timeline: "Timeline"
 zh:
@@ -48,5 +50,7 @@ zh:
   timeline_description: "按时间顺序浏览论文。"
   map_hint: "悬停查看详情 · 点击节点查看论文"
   timeline_hint: "悬停查看详情 · 点击节点查看论文"
+  map_touch_hint: "左右滑动浏览，点按主题或论文查看详情"
+  timeline_touch_hint: "左右滑动时间轴，点按节点查看论文"
   themes: "研究主题"
   timeline: "时间轴"

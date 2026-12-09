@@ -3,7 +3,10 @@ from datetime import date
 from ..resolve import CR, plain
 
 
-def records(client, journals, start, end):
+def records(client, journals, start, end, *, historical=False):
+    filters = f"from-pub-date:{start},until-pub-date:{end},type:journal-article"
+    if not historical:
+        filters = f"from-index-date:{start},until-index-date:{end}," + filters
     for name, issns in journals.items():
         # Crossref's current journal record covers the alternate media ISSNs.
         offset = 0
@@ -12,10 +15,7 @@ def records(client, journals, start, end):
                 f"{CR}/journals/{issns[0]}/works",
                 rows=200,
                 offset=offset,
-                filter=(
-                    f"from-index-date:{start},until-index-date:{end},from-pub-date:{start},"
-                    f"until-pub-date:{end},type:journal-article"
-                ),
+                filter=filters,
             )["message"]
             for w in p["items"]:
                 dates = []

@@ -44,7 +44,9 @@ function mount(model) {
     latest,
     tab: "today",
     work: null,
-    fog: true,
+    maxRing: 2,
+    people: null,
+    directions: null,
   };
   const intro = root.querySelector("[data-intro]");
   intro.dataset.type = "";
@@ -111,6 +113,8 @@ function mount(model) {
   play.hidden = time.hidden = steps.length < 2;
   controls.append(play, time, month);
   const foot = el("footer", "hl-foot");
+  const pct = (value) => Math.round(100 * value);
+  const audit = meta.audit;
   const update = prose(
     "p",
     "",
@@ -122,6 +126,16 @@ function mount(model) {
         : L.screened(meta.counts.screened, meta.counts.screening_pool),
       meta.counts.screened_out ? L.screenedOut(meta.counts.screened_out) : null,
       L.guides(meta.counts.cards || 0),
+      Number.isFinite(audit?.lower)
+        ? L.auditCoverage(
+            pct(audit.recall),
+            pct(audit.lower),
+            pct(audit.upper),
+            audit.weeks,
+            audit.audited,
+          )
+        : null,
+      audit?.unknown ? L.auditUnknown(audit.unknown) : null,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -133,24 +147,56 @@ function mount(model) {
     prose("p", "", L.aboutText),
     prose("p", "", L.window(dateLabel(meta.window.start, L), dateLabel(meta.window.end, L))),
   );
-  if (Number.isFinite(meta.audit?.recall))
-    info.append(prose("p", "", L.recall(Math.round(meta.audit.recall * 100))));
+  if (Number.isFinite(audit?.recall) && !Number.isFinite(audit?.lower))
+    info.append(prose("p", "", L.recall(pct(audit.recall))));
   info.ontoggle = () => typeset(info);
   foot.append(update, info);
-  toolbar.append(status, controls);
+  const scope = el("div", "hl-scope");
+  const ring = el("label", "hl-ring-filter");
+  const filter = el("select");
+  ring.append(el("span", "", L.ringFilter), filter);
+  for (const value of [2, 0, 1]) {
+    const option = el("option", "", L.ringOptions[value]);
+    option.value = value;
+    filter.append(option);
+  }
+  filter.value = String(state.maxRing);
+  filter.onchange = () => {
+    stop();
+    state.maxRing = Number(filter.value);
+    refresh();
+  };
+  scope.append(status, ring);
+  toolbar.append(scope, controls);
   app.replaceChildren(chips, toolbar, grid, foot, dialog);
   const open = details(dialog, store, model, L, lang);
   const renderPanel = sidePanel(panel, store, model, state, L, lang, selectWork, open);
   const map = field(view, model, state, L, store, selectWork, open);
   const mapTools = el("div", "hl-map-tools"),
     hint = el("span", "hl-hint", L.hint);
-  const fog = button(L.fog, () => {
-    state.fog = !state.fog;
-    fog.setAttribute("aria-pressed", String(state.fog));
-    map.refresh();
-  });
-  fog.setAttribute("aria-pressed", "true");
-  mapTools.append(hint, fog, button(L.reset, map.reset));
+  mapTools.append(hint, button(L.reset, map.reset));
+  if (meta.research) {
+    for (const [layer, source, label] of [
+      ["directions", "fronts", L.directionLayer],
+      ["people", "people", L.peopleLayer],
+    ]) {
+      if (layer === "directions" && !lens.directions.length) continue;
+      const toggle = button(label, async () => {
+        toggle.disabled = true;
+        try {
+          state[layer] = state[layer] ? null : await store.get(source + ".json");
+          toggle.setAttribute("aria-pressed", String(Boolean(state[layer])));
+          map.refresh();
+        } catch {
+          toggle.title = L.failed;
+        } finally {
+          toggle.disabled = false;
+        }
+      });
+      toggle.setAttribute("aria-pressed", "false");
+      mapTools.append(toggle);
+    }
+  }
   view.append(mapTools);
   const chipButtons = lens.themes.map((theme, i) => {
     const b = button(
@@ -170,17 +216,19 @@ function mount(model) {
     chips.append(b);
     return b;
   });
-  const tabButtons = Object.entries(L.tabs).map(([key, label]) => {
-    const b = button(label, () => {
-      state.tab = key;
-      if (key === "today") state.work = null;
-      updateAddress();
-      refresh();
+  const tabButtons = Object.entries(L.tabs)
+    .filter(([key]) => meta.research || key === "today" || key === "work")
+    .map(([key, label]) => {
+      const b = button(label, () => {
+        state.tab = key;
+        if (key !== "work") state.work = null;
+        updateAddress();
+        refresh();
+      });
+      b.dataset.tab = key;
+      tabs.append(b);
+      return b;
     });
-    b.dataset.tab = key;
-    tabs.append(b);
-    return b;
-  });
   function setStep(value) {
     stepIndex = value;
     state.month = steps[value].at;
@@ -208,7 +256,9 @@ function mount(model) {
           ? L.lensOne(chosen[0])
           : L.whole;
     status.textContent =
-      mode + " · " + L.count(points.filter((p) => matches(p, state.selected, state.month)).length);
+      mode +
+      " · " +
+      L.count(points.filter((p) => matches(p, state.selected, state.month, state.maxRing)).length);
     const step = steps[stepIndex];
     month.value = !step
       ? ""

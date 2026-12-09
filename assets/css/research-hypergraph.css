@@ -614,7 +614,7 @@
   }
 }
 
-@media (max-width: 1080px) and (min-width: 801px) {
+@media (max-width: 1080px) {
   .research-hypergraph__heading {
     display: block;
   }
@@ -640,9 +640,87 @@
   }
 }
 
+.research-hypergraph__touch-themes {
+  display: none;
+}
+
 @media (max-width: 800px), (hover: none) and (pointer: coarse) {
-  .research-hypergraph {
+  .research-hypergraph__heading {
+    align-items: flex-start;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .research-hypergraph__heading-actions {
+    margin-top: 0;
+    justify-items: start;
+  }
+
+  .research-hypergraph__hint {
+    text-align: left;
+  }
+
+  .research-hypergraph__view-switch button {
+    min-height: 40px;
+  }
+
+  .research-hypergraph__shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .research-hypergraph__canvas {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-tap-highlight-color: transparent;
+    background: linear-gradient(145deg, #fff 0%, var(--map-surface) 100%);
+  }
+
+  .research-hypergraph__canvas:focus-visible {
+    outline: 2px solid var(--map-transfer);
+    outline-offset: -3px;
+  }
+
+  .research-hypergraph__canvas svg {
+    min-width: 650px;
+  }
+
+  .research-hypergraph[data-map-view="timeline"] .research-hypergraph__canvas svg {
+    min-width: 810px;
+  }
+
+  .research-hypergraph__paper-hit {
+    r: 20px;
+  }
+
+  .research-hypergraph__touch-themes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    padding: 0.65rem 0.85rem;
+    border-top: 1px solid var(--map-border);
+  }
+
+  .research-hypergraph[data-map-view="timeline"] .research-hypergraph__touch-themes {
     display: none;
+  }
+
+  .research-hypergraph__touch-themes button {
+    cursor: pointer;
+    min-height: 38px;
+    font-size: 0.72rem;
+  }
+
+  .research-hypergraph__touch-themes button[aria-pressed="true"] {
+    color: #fff;
+    background: var(--map-ink);
+  }
+
+  .research-hypergraph__panel {
+    min-height: 0;
+    border-top: 1px solid var(--map-border);
+    border-left: 0;
+    padding: 0.95rem;
   }
 }
 

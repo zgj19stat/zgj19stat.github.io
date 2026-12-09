@@ -83,7 +83,7 @@
   cursor: pointer;
   text-align: left;
 }
-#hyperlens :is(button, a, summary, input):focus-visible {
+#hyperlens :is(button, a, summary, input, select):focus-visible {
   outline: 3px solid #4196be;
   outline-offset: 2px;
   z-index: 2;
@@ -127,6 +127,27 @@
   align-items: center;
   gap: 0.8rem;
   margin: 0.9rem 0 0.6rem;
+}
+#hyperlens .hl-scope,
+#hyperlens .hl-ring-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+#hyperlens .hl-scope {
+  flex-wrap: wrap;
+}
+#hyperlens .hl-ring-filter {
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+#hyperlens .hl-ring-filter select {
+  font: inherit;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 0.3rem 0.4rem;
 }
 #hyperlens .hl-status,
 #hyperlens .hl-month {
@@ -517,4 +538,36 @@
   #hyperlens .hl-controls {
     max-width: 100%;
   }
+}
+
+#hyperlens .hl-overlap {
+  width: 100%;
+  margin: 0.6rem 0;
+  table-layout: fixed;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: separate;
+  border-spacing: 2px;
+}
+#hyperlens .hl-overlap :is(th, td) {
+  padding: 0.25rem 0;
+  text-align: center;
+  border: 0;
+  white-space: nowrap;
+}
+#hyperlens .hl-overlap th {
+  color: var(--muted);
+  font-weight: 600;
+}
+#hyperlens .hl-overlap td:not(:empty) {
+  background: #f1f4f8;
+}
+#hyperlens .hl-overlap td.hl-overlap-above {
+  color: #12466e;
+  background: #ddebf8;
+}
+#hyperlens .hl-overlap sup {
+  margin-left: 1px;
+  color: #24588a;
+  font-weight: 700;
 }

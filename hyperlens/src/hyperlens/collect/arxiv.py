@@ -98,3 +98,59 @@ def preprints(client, ids):
                 venue="arXiv",
                 authors=[dict(name=p.text, id=None) for p in e.findall("a:author/a:name", ATOM_NS)],
             )
+
+
+def submissions(client, start, end, config, themes):
+    """Read by first submission date, independent of when a record was revised."""
+    from datetime import date, timedelta
+
+    categories = config["sources"]["arxiv"]
+    full = set(categories["full_categories"])
+    gated = set(categories["keyword_gated_categories"])
+    terms = {normalized(k) for t in themes.values() for k in t["keywords"]}
+    category_query = " OR ".join("cat:" + c for c in sorted(full | gated))
+    api = "https://export.arxiv.org/api/query"
+    arxiv_ns = "{http://arxiv.org/schemas/atom}"
+    search_ns = "{http://a9.com/-/spec/opensearch/1.1/}"
+    day = date.fromisoformat(start)
+    final = date.fromisoformat(end)
+    while day <= final:
+        through = min(final, day + timedelta(days=6))
+        query = f"({category_query}) AND submittedDate:[{day:%Y%m%d}0000 TO {through:%Y%m%d}2359]"
+        offset = 0
+        seen = set()
+        while True:
+            body = client.get(api, {"search_query": query, "start": offset, "max_results": 250,
+                                    "sortBy": "submittedDate", "sortOrder": "ascending"})
+            if not body:
+                raise Unavailable("Missing arXiv submission response")
+            page = ET.fromstring(body)
+            count = page.findtext(search_ns + "totalResults")
+            if count is None:
+                raise Unavailable("Missing arXiv submission count")
+            entries = page.findall("a:entry", ATOM_NS)
+            for item in entries:
+                uid = alias(item.findtext("a:id", "", ATOM_NS))
+                submitted = item.findtext("a:published", "", ATOM_NS)[:10]
+                if not uid or not uid.startswith("arxiv:") or not str(day) <= submitted <= str(through):
+                    raise Unavailable("Unexpected identity or date in arXiv submission feed")
+                if uid in seen:
+                    raise Unavailable("Repeated arXiv submission across pages")
+                seen.add(uid)
+                cats = {c.get("term") for c in item.findall("a:category", ATOM_NS)}
+                title = plain(item.findtext("a:title", "", ATOM_NS))
+                abstract = plain(item.findtext("a:summary", "", ATOM_NS))
+                if not full.intersection(cats):
+                    if not gated.intersection(cats) or not any(t in normalized(title + " " + abstract) for t in terms):
+                        continue
+                doi = item.findtext(arxiv_ns + "doi", "")
+                yield dict(aliases=[uid, doi], title=title, abstract=abstract, arxiv_abstract=abstract,
+                           date=submitted, venue="arXiv", published=False, source="arxiv-submission",
+                           authors=[dict(name=a.text or "", id=None)
+                                    for a in item.findall("a:author/a:name", ATOM_NS)])
+            offset += len(entries)
+            if offset == int(count):
+                break
+            if not entries or offset > int(count):
+                raise Unavailable("Incomplete arXiv submission feed")
+        day = through + timedelta(days=1)

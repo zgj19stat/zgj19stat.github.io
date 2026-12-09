@@ -24,7 +24,7 @@ def graph_id(ids):
     return None
 
 
-def collect(client, anchors, catalog, examples, cfg, themes, start, end):
+def collect(client, anchors, catalog, examples, cfg, themes, start, end, *, historical=False):
     rows, warnings, counts = [], set(), {}
     seeds, exemplars = openalex.resolve_seeds(client, anchors, examples)
 
@@ -38,8 +38,9 @@ def collect(client, anchors, catalog, examples, cfg, themes, start, end):
                 raise
         counts[name] = len(rows) - before
 
-    ingest("arxiv", arxiv.records(client, start, end, cfg, themes))
-    ingest("crossref", crossref.records(client, cfg["sources"]["journals"], start, end))
+    arxiv_records = arxiv.submissions if historical else arxiv.records
+    ingest("arxiv", arxiv_records(client, start, end, cfg, themes))
+    ingest("crossref", crossref.records(client, cfg["sources"]["journals"], start, end, historical=historical))
     ingest("openalex-people", openalex.coauthors(client, catalog["people"], start, end))
     ingest("openalex-graph", openalex.graph(client, seeds, start, end))
     s2_seeds = []
@@ -68,7 +69,7 @@ def collect(client, anchors, catalog, examples, cfg, themes, start, end):
             s2_seeds.append((pid, None))
     ingest("s2-graph", s2.edges(client, s2_seeds, start, end, warnings))
     # Capture version evidence before filtering historical first appearances.
-    versions = enrich_versions(client, rows, start, end)
+    versions = enrich_versions(client, rows, start, end, known_submissions=historical)
     rows.extend(versions)
     counts["version_records"] = len(versions)
     return rows, exemplars, dict(rows=counts, warnings=sorted(warnings))

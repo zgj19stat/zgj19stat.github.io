@@ -6,7 +6,6 @@
 
   var narrowScreen = window.matchMedia("(max-width: 800px)");
   var coarsePointer = window.matchMedia("(hover: none) and (pointer: coarse)");
-  if (narrowScreen.matches || coarsePointer.matches) return;
 
   var canvas = root.querySelector("[data-research-map-canvas]");
   var svg = canvas ? canvas.querySelector("svg") : null;
@@ -15,6 +14,7 @@
   var description = root.querySelector("[data-map-description]");
   var hint = root.querySelector("[data-map-hint]");
   var viewButtons = Array.from(root.querySelectorAll("[data-map-view-button]"));
+  var touchThemes = Array.from(root.querySelectorAll("[data-touch-hyperedge]"));
   var templates = new Map();
   var defaultPanels = new Map();
   var shapesByEdge = new Map();
@@ -215,7 +215,7 @@
     return Boolean(
       target &&
       typeof target.closest === "function" &&
-      target.closest("[data-work-id], [data-hyperedge-label], [data-map-view-button]")
+      target.closest("[data-work-id], [data-hyperedge-label], [data-map-view-button], [data-touch-hyperedge]")
     );
   }
 
@@ -288,7 +288,8 @@
       description.textContent = root.getAttribute("data-copy-" + currentView + "-description");
     }
     if (hint) {
-      hint.textContent = root.getAttribute("data-copy-" + currentView + "-hint");
+      var hintType = narrowScreen.matches || coarsePointer.matches ? "-touch-hint" : "-hint";
+      hint.textContent = root.getAttribute("data-copy-" + currentView + hintType);
     }
   }
 
@@ -313,6 +314,10 @@
 
     updateViewCopy();
     renderState();
+    if (canvas) {
+      canvas.scrollLeft = currentView === "timeline" ? canvas.scrollWidth - canvas.clientWidth : 0;
+      canvasBounds = null;
+    }
     if (updateUrl) updateViewUrl(currentView);
   }
 
@@ -357,6 +362,11 @@
       );
     });
 
+    touchThemes.forEach(function (button) {
+      var id = button.getAttribute("data-touch-hyperedge");
+      button.setAttribute("aria-pressed", String(Boolean(pinnedState && pinnedState.type === "hyperedge" && pinnedState.id === id)));
+    });
+
     paperById.forEach(function (paper, id) {
       paper.classList.toggle("is-active", activeWorks.has(id));
       paper.classList.toggle("is-selected", selectedWork === id);
@@ -388,18 +398,36 @@
     });
   });
 
+  function touchSelection(event) {
+    return event.pointerType === "touch" || coarsePointer.matches;
+  }
+
+  function revealPanel() {
+    if (panel) panel.scrollIntoView({
+      behavior: reducedMotion.matches ? "auto" : "smooth", block: "nearest"
+    });
+  }
+
+  touchThemes.forEach(function (button) {
+    button.addEventListener("click", function () {
+      togglePinnedEdge(button.getAttribute("data-touch-hyperedge"));
+      if (pinnedState) revealPanel();
+    });
+  });
+
   root.querySelectorAll("[data-hyperedge-label]").forEach(function (label) {
     var id = label.getAttribute("data-hyperedge-label");
-    label.addEventListener("pointerenter", function () {
-      setDirectTransient("hyperedge", id);
+    label.addEventListener("pointerenter", function (event) {
+      if (!touchSelection(event)) setDirectTransient("hyperedge", id);
     });
     label.addEventListener("pointerleave", scheduleTransientClear);
     label.addEventListener("focus", function () {
       setDirectTransient("hyperedge", id);
     });
     label.addEventListener("blur", scheduleTransientClear);
-    label.addEventListener("click", function () {
+    label.addEventListener("click", function (event) {
       togglePinnedEdge(id);
+      if (pinnedState && touchSelection(event)) revealPanel();
     });
     label.addEventListener("keydown", function (event) {
       if (event.key === "Enter" || event.key === " ") {
@@ -410,19 +438,29 @@
   });
 
   paperById.forEach(function (paper, id) {
-    paper.addEventListener("pointerenter", function () {
-      setDirectTransient("work", id);
+    paper.addEventListener("pointerenter", function (event) {
+      if (!touchSelection(event)) setDirectTransient("work", id);
     });
     paper.addEventListener("pointerleave", scheduleTransientClear);
     paper.addEventListener("focus", function () {
       setDirectTransient("work", id);
     });
     paper.addEventListener("blur", scheduleTransientClear);
-    paper.addEventListener("click", function (event) {
-      navigateToEntry(event, paper);
-    });
+    function selectPaper(event) {
+      if (!touchSelection(event)) {
+        navigateToEntry(event, paper);
+        return;
+      }
+      event.preventDefault();
+      transientState = null;
+      pinnedState = { type: "work", id: id };
+      clearProximity();
+      renderState();
+      revealPanel();
+    }
+    paper.addEventListener("click", selectPaper);
     paper.addEventListener("keydown", function (event) {
-      if (event.key === "Enter" || event.key === " ") navigateToEntry(event, paper);
+      if (event.key === "Enter" || event.key === " ") selectPaper(event);
     });
   });
 
@@ -471,6 +509,7 @@
     });
 
     canvas.addEventListener("pointermove", function (event) {
+      if (touchSelection(event)) return;
       if (!canvasBounds) canvasBounds = canvas.getBoundingClientRect();
       var clientX = event.clientX;
       var clientY = event.clientY;
@@ -498,12 +537,16 @@
     });
 
     canvas.addEventListener("click", function (event) {
-      if (currentView !== "themes" || isInteractiveMapTarget(event.target) || !proximityEdgeId) return;
-      togglePinnedEdge(proximityEdgeId);
+      if (currentView !== "themes" || isInteractiveMapTarget(event.target)) return;
+      var edge = touchSelection(event) ? nearestEdge(pointerToSvg(event.clientX, event.clientY)) : proximityEdgeId;
+      if (!edge) return;
+      togglePinnedEdge(edge);
+      if (pinnedState && touchSelection(event)) revealPanel();
     });
 
     window.addEventListener("resize", function () {
       canvasBounds = null;
+      updateViewCopy();
     }, { passive: true });
   }
 

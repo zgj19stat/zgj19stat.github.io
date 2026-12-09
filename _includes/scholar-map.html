@@ -3,7 +3,8 @@
 
 <section class="research-hypergraph" aria-labelledby="research-map-title" data-map-view="themes"
   data-copy-themes-description="{{ ui.map_description }}" data-copy-timeline-description="{{ ui.timeline_description }}"
-  data-copy-themes-hint="{{ ui.map_hint }}" data-copy-timeline-hint="{{ ui.timeline_hint }}">
+  data-copy-themes-hint="{{ ui.map_hint }}" data-copy-timeline-hint="{{ ui.timeline_hint }}"
+  data-copy-themes-touch-hint="{{ ui.map_touch_hint }}" data-copy-timeline-touch-hint="{{ ui.timeline_touch_hint }}">
   <div class="research-hypergraph__heading">
     <div>
       <h2 id="research-map-title">{{ ui.map_title }}</h2>
@@ -19,8 +20,9 @@
   </div>
 
   <div class="research-hypergraph__shell">
-    <div class="research-hypergraph__canvas" data-research-map-canvas data-hit-radius="18">
-      <svg viewBox="0 0 810 550" role="img" aria-labelledby="research-map-svg-title research-map-svg-desc">
+    <div class="research-hypergraph__canvas" data-research-map-canvas data-hit-radius="18"
+         role="region" aria-labelledby="research-map-svg-title" tabindex="0">
+      <svg viewBox="0 0 810 550" role="group" aria-labelledby="research-map-svg-title research-map-svg-desc">
         <title id="research-map-svg-title">{% if site_lang == 'zh' %}可切换研究主题和时间轴的交互式导航图{% else %}Interactive research map with theme and timeline views{% endif %}</title>
         <desc id="research-map-svg-desc">{% if site_lang == 'zh' %}图中共有 {{ publication_data.works.size }} 篇论文，按 {{ publication_data.hyperedges.size }} 个研究主题相连，也可切换为2025年1月至2026年12月的时间轴。空心点表示手稿，实心点表示已发表论文。{% else %}Explore {{ publication_data.works.size }} works across {{ publication_data.hyperedges.size }} research themes or along a timeline from January 2025 to December 2026. Manuscripts are hollow and publications are filled.{% endif %}</desc>
 
@@ -146,11 +148,18 @@
       </svg>
     </div>
 
+    <div class="research-hypergraph__touch-themes" role="group" aria-label="{% if site_lang == 'zh' %}选择研究主题{% else %}Select a research theme{% endif %}">
+      {% for edge in publication_data.hyperedges %}
+        <button type="button" class="research-hypergraph__theme-chip research-hypergraph__theme-chip--{{ edge.id }}"
+                data-touch-hyperedge="{{ edge.id }}" aria-pressed="false">{{ edge.title }}</button>
+      {% endfor %}
+    </div>
+
     <aside class="research-hypergraph__panel" data-research-map-panel aria-live="polite" aria-atomic="true">
       <div class="research-hypergraph__panel-default">
         <p class="research-hypergraph__eyebrow">{% if site_lang == 'zh' %}浏览研究主题{% else %}Explore the map{% endif %}</p>
         <h3>{% if site_lang == 'zh' %}每条超边对应一个研究主题{% else %}Research themes as hyperedges{% endif %}</h3>
-        <p>{% if site_lang == 'zh' %}将鼠标移到彩色轮廓附近，可以查看该主题下的论文。点击轮廓可固定高亮，点击节点可跳转到论文介绍。也可用 Tab 键选中轮廓或节点。{% else %}Move near a colored contour to see the works it connects. Select a contour to keep it highlighted, or select a paper to jump to its full entry.{% endif %}</p>
+        <p>{% if site_lang == 'zh' %}选择彩色轮廓或主题名称，即可查看相关论文。选择论文节点可打开论文详情。{% else %}Select a contour or a theme name to see the papers it connects. Select a paper node to open its details.{% endif %}</p>
         <div class="research-hypergraph__legend" aria-label="{% if site_lang == 'zh' %}图例{% else %}Map legend{% endif %}">
           <span><i class="research-hypergraph__legend-node research-hypergraph__legend-node--manuscript" aria-hidden="true"></i>Manuscript</span>
           <span><i class="research-hypergraph__legend-node research-hypergraph__legend-node--publication" aria-hidden="true"></i>Publication</span>
