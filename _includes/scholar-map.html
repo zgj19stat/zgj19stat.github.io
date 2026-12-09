@@ -189,6 +189,7 @@
             </li>
           {% endfor %}
         </ul>
+        <a class="research-hypergraph__jump" data-lens-theme="{{ edge.id }}" href="{{ site.data.languages.hyperlens[site_lang] | relative_url }}#theme={{ site.data.hyperlens_themes[edge.id] }}">{{ ui.hyperlens_theme }}</a>
       </section>
     {% endfor %}
 

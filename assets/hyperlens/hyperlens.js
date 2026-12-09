@@ -9,7 +9,7 @@ const root = document.getElementById("hyperlens"),
   app = root.querySelector("[data-app]");
 const lang = root.dataset.lang,
   L = copy[lang],
-  store = snapshot(root.dataset.src);
+  store = snapshot(root.dataset.branchSrc || root.dataset.src);
 watchType(root);
 async function start() {
   app.setAttribute("aria-busy", "true");
@@ -141,6 +141,7 @@ function mount(model) {
         if (state.selected.includes(i)) state.selected = state.selected.filter((v) => v !== i);
         else state.selected = [...state.selected.slice(-1), i];
         state.work = null;
+        updateAddress();
         refresh();
       },
       "hl-chip",
@@ -155,6 +156,7 @@ function mount(model) {
     const b = button(label, () => {
       state.tab = key;
       if (key === "today") state.work = null;
+      updateAddress();
       refresh();
     });
     b.dataset.tab = key;
@@ -170,6 +172,7 @@ function mount(model) {
     stop();
     state.work = key;
     state.tab = "work";
+    updateAddress();
     refresh();
     panel.focus({ preventScroll: true });
   }
@@ -193,8 +196,36 @@ function mount(model) {
     renderPanel();
     typeset(toolbar);
   }
+  function updateAddress() {
+    let fragment = "";
+    if (state.work) fragment = "anchor=" + encodeURIComponent(state.work);
+    else if (state.selected.length)
+      fragment = "theme=" + state.selected.map((i) => lens.themes[i].id).join("+");
+    history.replaceState(
+      null,
+      "",
+      location.pathname + location.search + (fragment ? "#" + fragment : ""),
+    );
+  }
+  function readAddress() {
+    const query = new URLSearchParams(location.hash.slice(1));
+    const anchor = lens.anchors.find((a) => a.key === query.get("anchor"));
+    const ids = (query.get("theme") || "").split(/[ +]/);
+    state.work = anchor?.key || null;
+    state.tab = anchor ? "work" : "today";
+    state.selected = anchor
+      ? []
+      : lens.themes
+          .map((t, i) => (ids.includes(t.id) ? i : -1))
+          .filter((i) => i >= 0)
+          .slice(0, 2);
+    refresh();
+    const paper = query.get("paper");
+    if (paper && model.byId.has(paper)) open(paper);
+  }
+  window.addEventListener("hashchange", readAddress);
   stop();
-  refresh();
+  readAddress();
   typeset(root);
 }
 start();

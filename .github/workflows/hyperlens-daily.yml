@@ -1,0 +1,74 @@
+name: Hyperlens daily
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyperlens
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: hyperlens-data
+          path: data
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: source/hyperlens/pyproject.toml
+      - name: Install CPU pipeline
+        run: |
+          python -m pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install ./source/hyperlens
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: specter-linux-2c68eeca61259b2dd70c3f2628219f925df7031a
+      - name: Extend and validate the research field
+        working-directory: source/hyperlens
+        env:
+          OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
+          S2_API_KEY: ${{ secrets.S2_API_KEY }}
+          OMP_NUM_THREADS: '2'
+        run: python -m hyperlens daily --previous "$GITHUB_WORKSPACE/data" --output "$RUNNER_TEMP/next"
+      - name: Publish one parentless snapshot
+        id: publish
+        working-directory: data
+        run: |
+          base=$(git rev-parse HEAD)
+          rsync -a --delete "$RUNNER_TEMP/next/site/" site/
+          rsync -a --delete "$RUNNER_TEMP/next/state/" state/
+          git add -A -- site state
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          snapshot=$(git commit-tree "$(git write-tree)" -m "Hyperlens snapshot $(date -u +%F)")
+          git push --force-with-lease="refs/heads/hyperlens-data:$base" origin "$snapshot:refs/heads/hyperlens-data"
+          echo "sha=$snapshot" >> "$GITHUB_OUTPUT"
+      - name: Archive the Monday snapshot
+        working-directory: data
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT: ${{ steps.publish.outputs.sha }}
+        run: |
+          if [ "$(date -u +%u)" != 1 ]; then exit 0; fi
+          tag="hyperlens-$(date -u +%G-%V)"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then exit 0; fi
+          git archive --format=tar.gz -o "$RUNNER_TEMP/$tag.tar.gz" "$SNAPSHOT" state site
+          gh release create "$tag" "$RUNNER_TEMP/$tag.tar.gz" --repo "$GITHUB_REPOSITORY" --target "$SNAPSHOT" --title "$tag" --notes "Weekly Hyperlens data snapshot." --latest=false

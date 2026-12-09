@@ -6,11 +6,6 @@ import unicodedata
 
 import yaml
 
-THEMES = {
-    "transfer-learning": "transfer", "multi-source-data": "multisource",
-    "generalization": "generalization", "agent": "mas",
-    "latent-space-model": "lsm", "hub-community-detection": "hub",
-}
 STAGE = {"manuscript": "manuscript", "publication": "published"}
 
 
@@ -41,11 +36,12 @@ def load_catalog(root):
     if labels.keys() - {w["id"] for w in works}:
         raise ValueError("Unknown homepage work in anchor_short_labels")
     themes = {t["id"]: dict(t) for t in cfg["themes"]}
-    if set(THEMES.values()) != set(themes) or {e["id"] for e in site["hyperedges"]} != set(THEMES):
+    theme_map = yaml.safe_load((root.parent / "_data/hyperlens_themes.yml").read_text())
+    if set(theme_map.values()) != set(themes) or {e["id"] for e in site["hyperedges"]} != set(theme_map):
         raise ValueError("Update the explicit theme ID mapping")
     members = {w["id"]: [] for w in works}
     for edge in site["hyperedges"]:
-        tid = THEMES[edge["id"]]
+        tid = theme_map[edge["id"]]
         themes[tid]["name"] = edge["title"]
         for member in edge["members"]:
             members[member].append(tid)

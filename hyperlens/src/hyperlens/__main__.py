@@ -26,6 +26,11 @@ def run():
     window = sub.add_parser("window", help="build the seven complete UTC days ending on --until")
     window.add_argument("--until", type=date.fromisoformat)
     window.add_argument("--min-points", type=int, default=0)
+    daily = sub.add_parser("daily", help="extend the last public snapshot through yesterday UTC")
+    daily.add_argument("--previous", type=Path, required=True)
+    daily.add_argument("--output", type=Path, required=True)
+    daily.add_argument("--until", type=date.fromisoformat)
+    daily.set_defaults(min_points=1)
     validation = sub.add_parser("validate-site")
     validation.add_argument("site", type=Path)
     validation.add_argument("--min-points", type=int, default=0)
@@ -43,6 +48,9 @@ def run():
     if args.command == "exemplars" and out.exists():
         parser.error(f"{out} already exists; use --output with a new filename")
     client = Client(state / "http", cfg["sources"]["contact_email"], args.offline)
+    if args.command == "daily":
+        from .daily import restore_vectors
+        restore_vectors(args.previous, state / "embeddings")
     encoder = Encoder(state / "embeddings", cfg["embedding"]["model"], offline=args.offline)
     owner, evidence = resolve_anchors(client, root, anchors, cfg)
     people = coauthor_ids(client, evidence, cfg["people_always_screened"])
@@ -55,9 +63,12 @@ def run():
     for a in anchors:
         print(f'{a["key"]}: {a["status"]}, abstract={a["abstract_source"]}')
     print(f"{len(anchors)} resolved anchors; {len(themes)} themes; {len(people)} co-authors; {len(journals)} journals")
-    if args.command == "window":
+    if args.command in ("window", "daily"):
         from .window import bootstrap
         result = bootstrap(args, root, state, cfg, themes, catalog, client, encoder)
+        if args.command == "daily":
+            from .daily import export
+            export(Path(result["site"]).parent, state / "embeddings", args.output)
         print(json.dumps(result, indent=2))
     if args.command == "exemplars":
         warnings = []
