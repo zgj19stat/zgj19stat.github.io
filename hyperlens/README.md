@@ -35,3 +35,47 @@ contain the entry. Coverage depends on the sources' reference lists. Ranking use
 the number of distinct citing anchors first and SPECTER cosine similarity second.
 Optional API credentials are read from `OPENALEX_API_KEY` and `S2_API_KEY` in the
 environment. The program uses public access when they are absent.
+
+## Build the seven-day field (M1)
+
+From this directory, use the same Python environment as for M0. The snapshot writer
+uses a filesystem lock and an atomic symbolic-link switch on macOS or Linux.
+
+```sh
+python -m hyperlens window --until 2026-12-08 --min-points 100
+python -m hyperlens validate-site .state/m1/current/site --min-points 100
+python -m hyperlens --offline window --until 2026-12-08 --min-points 100
+```
+
+The end date is inclusive and defaults to yesterday in UTC. The bootstrap covers
+seven complete UTC dates. The collectors read the arXiv OAI update stream, the
+configured Crossref journals, the OpenAlex co-author and citation graph, and
+Semantic Scholar citation edges. A paper is eligible if its earliest known
+appearance falls in the window. For arXiv-linked works the collector verifies the Atom first-version date and rejects IDs issued in a month before the window. OAI update dates and revisions cannot pull an older paper into a new window. Version resolution prefers shared identifiers;
+a preprint and journal record can also match on a unique, identical normalized
+title and the same ordered author surnames and first initials. The published
+record supplies the display metadata. Only a verified arXiv abstract is included
+in the public paper details.
+
+The field uses the six configured theme gates. Direct citation links to an anchor
+bypass a gate and place the paper in the core. The bootstrap calibrates from the
+window's linked papers when a theme has at least 30; otherwise it uses the default
+threshold. It expands from the first-pass core once, adding up to 200 distinct new
+identities in stable ID order. Semantic Scholar throttling is recorded in
+`meta.json`; OpenAlex citation evidence is also used. Missing abstracts fall back
+to the title. The public bundle records the model and the per-theme thresholds.
+
+Each successful build writes an immutable snapshot under `.state/m1/snapshots/`.
+`current/site/` points to the latest validated output. Its sibling `candidates.json`
+includes rejected candidates, scores and source records. The HTTP cache, embeddings,
+recorded collection and snapshots stay in the ignored state directory. Offline
+mode reads the last recorded inputs for the same window and configuration.
+`new` is relative to discovery in a window: on the first build, all included
+papers are new. Subsequent overlapping windows preserve each work's earliest
+observed window end. The public output provides paper shards, anchor dossiers
+and bilingual Atom feeds. Judgements, audit estimates, people and fronts become
+available in later milestones.
+
+With Playwright and its Chromium installed, run
+`node tests/browser-data.cjs .state/m1/current/site` to check shard lookups,
+anchor dossiers and localized feeds in both browser locales.

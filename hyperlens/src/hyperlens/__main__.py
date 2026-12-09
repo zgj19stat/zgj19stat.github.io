@@ -1,4 +1,5 @@
 import argparse
+from datetime import date
 from itertools import chain
 import json
 from pathlib import Path
@@ -22,7 +23,17 @@ def run():
     ex = sub.add_parser("exemplars")
     ex.add_argument("--propose", action="store_true", required=True)
     ex.add_argument("--output", type=Path, help="new output path for a fresh proposal")
+    window = sub.add_parser("window", help="build the seven complete UTC days ending on --until")
+    window.add_argument("--until", type=date.fromisoformat)
+    window.add_argument("--min-points", type=int, default=0)
+    validation = sub.add_parser("validate-site")
+    validation.add_argument("site", type=Path)
+    validation.add_argument("--min-points", type=int, default=0)
     args = parser.parse_args()
+    if args.command == "validate-site":
+        from .build import validate
+        print(json.dumps(validate(args.site, args.min_points), indent=2))
+        return
     root = args.root.resolve()
     if not (root / "lens.yaml").exists():
         root = root / "hyperlens"
@@ -44,6 +55,10 @@ def run():
     for a in anchors:
         print(f'{a["key"]}: {a["status"]}, abstract={a["abstract_source"]}')
     print(f"{len(anchors)} resolved anchors; {len(themes)} themes; {len(people)} co-authors; {len(journals)} journals")
+    if args.command == "window":
+        from .window import bootstrap
+        result = bootstrap(args, root, state, cfg, themes, catalog, client, encoder)
+        print(json.dumps(result, indent=2))
     if args.command == "exemplars":
         warnings = []
         papers = merge_references(chain(oa_references(client, anchors), s2_references(client, anchors, warnings)), anchors)

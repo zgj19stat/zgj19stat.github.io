@@ -56,7 +56,8 @@ def load_catalog(root):
             raise ValueError(f"Invalid anchor: {key}")
         links = w.get("links") or []
         anchors.append(dict(key=key, homepage_id=w["id"], short=labels.get(w["id"], key),
-                            title=w["title"], themes=members[w["id"]], status=STAGE[w["stage"]],
+                            title=w["title"], venue=(w["map_meta"].split(" · ")[1] if w["stage"] == "publication"
+                                                     and " · " in w["map_meta"] else None), themes=members[w["id"]], status=STAGE[w["stage"]],
                             links=links, ids=identifiers(links)))
     if len({a["key"] for a in anchors}) != len(anchors):
         raise ValueError("Duplicate map label")

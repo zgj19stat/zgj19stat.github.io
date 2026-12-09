@@ -56,7 +56,7 @@ class Client:
         if host == "api.semanticscholar.org" and os.getenv("S2_API_KEY"):
             headers["x-api-key"] = os.environ["S2_API_KEY"]
         for attempt in range(3):
-            delay = {"export.arxiv.org": 3.1, "api.semanticscholar.org": 1.1}.get(host, 0.12)
+            delay = {"oaipmh.arxiv.org": 3.1, "export.arxiv.org": 3.1, "api.semanticscholar.org": 1.1}.get(host, 0.12)
             time.sleep(max(0, self.last.get(host, 0) + delay - time.monotonic()))
             self.last[host] = time.monotonic()
             try:
@@ -85,3 +85,9 @@ class Client:
     def json(self, url, **params):
         body = self.get(url, params)
         return json.loads(body) if body else {}
+
+
+def batches(values, size=35):
+    values = sorted(set(values))
+    for i in range(0, len(values), size):
+        yield values[i : i + size]
