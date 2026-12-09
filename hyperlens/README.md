@@ -114,7 +114,7 @@ BibTeX downloads, theme intersections, zoom, playback and line endings.
 
 ## M3 · Daily updates and Pages
 
-`Hyperlens daily` runs at 02:17 UTC on master. It reads the last successful
+`Hyperlens daily` is scheduled on master for 10:16 Singapore time (02:16 UTC) every day. It reads the last successful
 harvest end date, overlaps the final two dates to pick up late indexing, and
 extends through yesterday UTC. A missed day is included in the next harvest.
 The public data branch keeps the full field, rejected candidates for later audit,
