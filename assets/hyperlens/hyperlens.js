@@ -111,8 +111,6 @@ function mount(model) {
   play.hidden = time.hidden = steps.length < 2;
   controls.append(play, time, month);
   const foot = el("footer", "hl-foot");
-  const pct = (value) => Math.round(100 * value);
-  const audit = meta.audit;
   const update = prose(
     "p",
     "",
@@ -122,18 +120,7 @@ function mount(model) {
       meta.counts.screened == null
         ? L.judged(meta.counts.judged)
         : L.screened(meta.counts.screened, meta.counts.screening_pool),
-      meta.counts.screened_out ? L.screenedOut(meta.counts.screened_out) : null,
       L.guides(meta.counts.cards || 0),
-      Number.isFinite(audit?.lower)
-        ? L.auditCoverage(
-            pct(audit.recall),
-            pct(audit.lower),
-            pct(audit.upper),
-            audit.weeks,
-            audit.audited,
-          )
-        : null,
-      audit?.unknown ? L.auditUnknown(audit.unknown) : null,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -145,8 +132,6 @@ function mount(model) {
     prose("p", "", L.aboutText),
     prose("p", "", L.window(dateLabel(meta.window.start, L), dateLabel(meta.window.end, L))),
   );
-  if (Number.isFinite(audit?.recall) && !Number.isFinite(audit?.lower))
-    info.append(prose("p", "", L.recall(pct(audit.recall))));
   info.ontoggle = () => typeset(info);
   foot.append(update, info);
   const scope = el("div", "hl-scope");

@@ -5,7 +5,7 @@ import hashlib
 import json
 import math
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
@@ -68,12 +68,21 @@ def feed(path, cfg, label, entries, now, zh):
     ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
 
 
+def guide_cutoff(end):
+    return (date.fromisoformat(end) - timedelta(days=6)).isoformat()
+
+
 def build(
     site, cfg, themes, anchors, papers, start, end, now, report, brief=None, research=None, vectors=None
 ):
     from .research import assign_directions, fronts, month as month_index, people
 
-    selected = [p for p in papers if p["score"]["included"]]
+    cutoff = guide_cutoff(end)
+    selected = [
+        dict(p, card=None) if p.get("card") and p["date"] < cutoff else p
+        for p in papers
+        if p["score"]["included"]
+    ]
     research = research or {}
     directions = research.get("directions", [])
     membership = assign_directions(selected, directions, vectors)

@@ -172,7 +172,8 @@ llm:
       models: {judge: gpt-6.2-sol, card: gpt-6.2-sol, name: default, brief: gpt-6.2-sol}
       reasoning_effort: xhigh
       judge_workers: 3
-      daily_calls: {judge: null, card: 15, name: 0, brief: 1}  # Judge the entire eligible queue.
+      daily_calls: {judge: null, card: null, name: 0, brief: 1}
+      poll_minutes: 15                 # Check for a new published collection between daily runs.
   judge_batch_size: 12
   prompt_version: 1
   fail_open: true   # the site updates without LLM results; unjudged papers are drawn hollow

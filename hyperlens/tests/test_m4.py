@@ -109,7 +109,7 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
                 items=[
                     dict(
                         id=p["id"],
-                        grade=2,
+                        grade=3,
                         closest_anchor=anchors[0]["key"],
                         themes=[next(iter(themes))],
                         relation="complements",
@@ -200,3 +200,41 @@ def test_codex_records_effective_model_and_checks_effort(monkeypatch):
         {"items": []},
         "example-default",
     )
+
+
+def test_reading_guides_expire_after_seven_days(tmp_path):
+    from hyperlens.build import build, guide_cutoff, shard, validate
+    from hyperlens.daily import read
+    from hyperlens.enrich import eligible_for_guide
+    from test_m1 import fixture
+
+    cfg, themes, anchors, papers, thresholds = fixture()
+    old, recent = [p for p in papers if p["score"]["included"]]
+    old["date"] = "2026-12-01"
+    recent["date"] = "2026-12-02"
+    cutoff = guide_cutoff("2026-12-08")
+    assert cutoff == recent["date"]
+    assert eligible_for_guide(recent, {"judge": {"grade": 3}}, cutoff)
+    assert not eligible_for_guide(old, {"judge": {"grade": 3}}, cutoff)
+    assert not eligible_for_guide(recent, {"judge": {"grade": 2}}, cutoff)
+    assert not eligible_for_guide(recent, {"judge": {"grade": 3}, "assessment": {"basis": "title"}}, cutoff)
+    for p in (old, recent):
+        p["judgement"] = {"grade": 3, "why_en": "Related work.", "why_zh": "相关工作。"}
+        p["card"] = {"en": {"read_first": "Introduction"}}
+    site = tmp_path / "site"
+    build(
+        site,
+        cfg,
+        themes,
+        anchors,
+        papers,
+        "2026-12-01",
+        "2026-12-08",
+        "2026-12-09T00:00:00Z",
+        dict(thresholds=thresholds),
+    )
+    assert validate(site)["points"] == 2
+    assert read(site / "meta.json")["counts"]["cards"] == 1
+    for paper, expected in ((old, None), (recent, recent["card"])):
+        record = read(site / "papers" / (shard(paper["id"]) + ".json"))[paper["id"]]
+        assert record["card"] == expected

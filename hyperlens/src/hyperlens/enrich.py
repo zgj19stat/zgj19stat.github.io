@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 import numpy as np
 import yaml
 
-from .build import build, validate
+from .build import build, guide_cutoff, validate
 from .daily import read
 from .llm import base
 from .transport import save
@@ -147,6 +147,15 @@ def valid_result(task, value, payload):
             for s in value["sentences"]
         ):
             raise ValueError("Brief has unsupported sentences")
+
+
+def eligible_for_guide(paper, entry, cutoff):
+    return (
+        paper["date"] >= cutoff
+        and not entry.get("card")
+        and entry.get("judge", {}).get("grade") == 3
+        and (entry.get("assessment") or {}).get("basis") != "title"
+    )
 
 
 def enrich(
@@ -357,30 +366,45 @@ def enrich(
         batches = [todo[i : i + size] for i in range(0, len(todo), size)]
         with ThreadPoolExecutor(max_workers=settings.get("judge_workers", 1)) as pool:
             list(pool.map(judge_batch, batches))
-        group = sorted(group, key=lambda p: -notes["papers"][p["id"]].get("judge", {}).get("grade", 0))
-        for p in group:
-            entry = notes["papers"][p["id"]]
-            j = entry.get("judge")
-            if remaining["card"] <= 0 or counts.get("exhausted"):
-                break
-            if not j or not j["grade"] or entry.get("card"):
-                continue
-            if not p.get("arxiv_abstract") and not p.get("abstract"):
-                p["abstract"] = available_abstract(p)
-            src = source_for(p, j["grade"] >= 2 or p["score"]["ring"] == 0)
-            if not src["abstract"] and not src.get("excerpts"):
-                continue
-            card, _ = call("card", CARD, dict(paper=src, judgement=j))
-            if card:
+
+    def judge_papers(group):
+        process_group([p for p in group if p["score"]["ring"] == 0])
+        process_group([p for p in group if p["score"]["ring"] != 0])
+
+    if assessment_ids is not None:
+        judge_papers(selected)
+        return notes
+
+    end = meta["window"]["end"]
+    cutoff = guide_cutoff(end)
+    recent = [p for p in selected if p["date"] >= cutoff]
+    judge_papers(recent)
+
+    def write_guide(p):
+        entry = notes["papers"][p["id"]]
+        if remaining["card"] <= 0 or counts.get("exhausted"):
+            return
+        if not p.get("arxiv_abstract") and not p.get("abstract"):
+            p["abstract"] = available_abstract(p)
+        src = source_for(p, True)
+        if not src["abstract"] and not src.get("excerpts"):
+            return
+        card, _ = call("card", CARD, dict(paper=src, judgement=entry["judge"]))
+        if card:
+            with lock:
                 entry["card"] = dict(card, basis=src["source"], url=src["url"])
                 persist()
+                print(f"Saved reading guide for {p['id']}", flush=True)
 
-    process_group([p for p in selected if p["score"]["ring"] == 0])
-    process_group([p for p in selected if p["score"]["ring"] != 0])
-    if assessment_ids is not None:
-        return notes
-    end = meta["window"]["end"]
-    fresh = [p for p in selected if p["new"] and notes["papers"][p["id"]].get("card")][:8]
+    if remaining["card"] > 0 and not counts.get("exhausted"):
+        guides = [p for p in recent if eligible_for_guide(p, notes["papers"][p["id"]], cutoff)]
+        guides.sort(key=lambda p: p["date"], reverse=True)
+        with ThreadPoolExecutor(max_workers=settings.get("judge_workers", 1)) as pool:
+            list(pool.map(write_guide, guides))
+
+    fresh = [
+        p for p in selected if p["new"] and p["date"] >= cutoff and notes["papers"][p["id"]].get("card")
+    ][:8]
     if fresh and end not in notes["briefs"]:
         brief, _ = call(
             "brief",
@@ -399,6 +423,7 @@ def enrich(
         if brief:
             notes["briefs"][end] = brief
             persist()
+    judge_papers([p for p in selected if p["date"] < cutoff])
     rebuild(root, store, notes)
 
 

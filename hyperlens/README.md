@@ -153,6 +153,8 @@ title-only assessment and keep their previous placement until an abstract is ava
 and an included paper with a verified direct citation stays in the core. The closest
 SPECTER work and the work named by the reader are displayed separately.
 
+New guides are written for grade-3 papers from the latest seven days in the
+collection. The public snapshot expires older guides based on the paper date.
 Each guide contains a bilingual comparison with a personal work, a reading
 suggestion and six short fields with evidence labels. The worker reads arXiv HTML
 or PDF when possible. Abstract-only guides are labelled. The daily brief links to
@@ -168,8 +170,10 @@ python -m hyperlens validate-site /path/to/staging-data/site
 
 GitHub collects at **10:16 Singapore time**. On the owner's Mac, use a persistent
 Python environment with the reader dependencies and run `python scripts/install-worker.py`.
-This installs a snapshot of the worker and a launchd job at **11:47 Singapore time**
-(Mac time zone set to Singapore). Missed calendar runs resume on wake. Before
+This installs a snapshot of the worker and a launchd job. The Mac checks for
+new collections every 15 minutes and has a calendar check at **11:47 Singapore
+time** (Mac time zone set to Singapore). An unchanged collection pauses between
+checks, with an hourly retry when assessment work remains. Before
 the full-queue configuration reaches master, the job writes its receipts to
 `~/.local/state/hyperlens/pending-codex.json`. After merge, the same job publishes
 validated results with the signed-in GitHub account.
