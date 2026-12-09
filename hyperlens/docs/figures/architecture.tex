@@ -1,0 +1,56 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
+\definecolor{Ink}{HTML}{19334A}
+\definecolor{Accent}{HTML}{2F6970}
+\definecolor{Pale}{HTML}{F2F6F8}
+\definecolor{Warn}{HTML}{B5562B}
+\definecolor{Llm}{HTML}{6A4C93}
+\begin{document}
+\begin{tikzpicture}[
+  font=\sffamily\small,
+  node distance=5mm and 8mm,
+  box/.style={draw=Ink, rounded corners=2pt, fill=white, align=center, minimum height=11mm, text width=31mm, inner sep=3pt},
+  llm/.style={box, draw=Llm, fill=Llm!6, thick},
+  data/.style={draw=Accent, fill=Pale, thick, rounded corners=3pt, align=left, text width=44mm, inner sep=5pt},
+  site/.style={box, draw=Ink!70, fill=Ink!6},
+  arr/.style={-{Stealth[length=2.2mm]}, Ink, thick},
+  arrl/.style={-{Stealth[length=2.2mm]}, Llm, thick},
+  grp/.style={draw=Ink!35, dashed, rounded corners=5pt, inner sep=6pt},
+  lab/.style={font=\sffamily\scriptsize, text=Ink!70, align=center}
+]
+% daily collector (no LLM)
+\node[box] (col) {Collect\\[-1pt]{\scriptsize arXiv, OpenAlex,}\\[-3pt]{\scriptsize Semantic Scholar, Crossref}};
+\node[box, below=of col] (emb) {Embed\\[-1pt]{\scriptsize one model, title + abstract}};
+\node[box, below=of emb] (sco) {Score and place\\[-1pt]{\scriptsize gate, depth, beam angle}};
+\node[box, below=of sco] (bld) {Build site data\\[-1pt]{\scriptsize lens, points, cards,}\\[-3pt]{\scriptsize people, fronts, feed}};
+\draw[arr] (col) -- (emb); \draw[arr] (emb) -- (sco); \draw[arr] (sco) -- (bld);
+\begin{scope}[on background layer]
+\node[grp, fit=(col)(bld), label={[lab, anchor=south]north:{GitHub Actions, daily\\no LLM, always runs}}] (g1) {};
+\end{scope}
+% data branch
+\node[data, right=14mm of emb, yshift=-8mm] (dat) {\textbf{branch \texttt{hyperlens-data}}\\[2pt]
+{\scriptsize \texttt{state/}\quad works, embeddings, scores,}\\[-2pt]
+{\scriptsize \phantom{\texttt{state/}\quad} judgements, cards, queue}\\[1pt]
+{\scriptsize \texttt{site/}\quad\ \ lens, points, papers, people,}\\[-2pt]
+{\scriptsize \phantom{\texttt{site/}\quad\ \ } fronts, today, feed}\\[2pt]
+{\scriptsize one snapshot, force-pushed; weekly release}};
+\draw[arr] (sco.east) -- ++(5mm,0) |- node[lab, above, pos=0.75] {state} ($(dat.west)+(0,3mm)$);
+\draw[arr] (bld.east) -- ++(5mm,0) |- node[lab, below, pos=0.75] {site data} ($(dat.west)+(0,-6mm)$);
+% LLM workers
+\node[llm, right=26mm of dat, yshift=14mm] (cw) {Claude worker\\[-1pt]{\scriptsize GitHub Actions, daily,}\\[-3pt]{\scriptsize subscription token}};
+\node[llm, below=9mm of cw] (xw) {Codex worker\\[-1pt]{\scriptsize owner's computer, cron,}\\[-3pt]{\scriptsize ChatGPT sign-in}};
+\begin{scope}[on background layer]
+\node[grp, draw=Llm!60, fit=(cw)(xw), label={[lab, text=Llm, anchor=south]north:{LLM enrichment\\budgeted, optional}}] (g2) {};
+\end{scope}
+\draw[arrl] ($(dat.east)+(0,6mm)$) -- node[lab, above, text=Llm] {queue} ($(g2.west)+(0,6mm)$);
+\draw[arrl] ($(g2.west)+(0,-6mm)$) -- node[lab, below, text=Llm] {judgements, cards} ($(dat.east)+(0,-6mm)$);
+% deployment
+\node[site, below=24mm of dat] (pg) {Pages workflow\\[-1pt]{\scriptsize Jekyll build of \texttt{main}}\\[-3pt]{\scriptsize plus \texttt{site/} data}};
+\node[site, right=10mm of pg, text width=34mm] (web) {\texttt{zgj19stat.github.io}\\\texttt{/hyperlens/}\\\texttt{/cn/hyperlens/}};
+\node[site, left=10mm of pg, text width=30mm] (main) {branch \texttt{main}\\[-1pt]{\scriptsize pages, map, lens code}};
+\draw[arr] (dat.south) -- (pg.north);
+\draw[arr] (main) -- (pg);
+\draw[arr] (pg) -- (web);
+\node[lab, below=2mm of web] {research map links into the lens};
+\end{tikzpicture}
+\end{document}

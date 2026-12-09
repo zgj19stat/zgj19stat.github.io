@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hyperlens"
+version = "0.1.0"
+description = "Build the research field around the homepage research hypergraph"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6,<7", "requests>=2.31,<3", "numpy>=1.24,<3", "sentence-transformers>=3.4,<4", "transformers>=4.41,<4.50"]
+
+[project.optional-dependencies]
+test = ["pytest>=7,<10"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

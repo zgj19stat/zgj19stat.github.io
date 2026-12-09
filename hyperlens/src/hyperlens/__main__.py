@@ -1,0 +1,59 @@
+import argparse
+from itertools import chain
+import json
+from pathlib import Path
+import sys
+import yaml
+
+from .catalog import load_catalog
+from .embed import Encoder, REVISION
+from .exemplars import merge_references, oa_references, proposals, s2_references
+from .resolve import coauthor_ids, journal_ids, resolve_anchors, verify_profiles
+from .transport import Client, save
+
+
+def run():
+    parser = argparse.ArgumentParser(description="Resolve the public homepage research catalog")
+    parser.add_argument("--root", type=Path, default=Path.cwd(), help="hyperlens directory or parent checkout")
+    parser.add_argument("--state", type=Path, help="HTTP cache, embeddings and resolved catalog")
+    parser.add_argument("--offline", action="store_true", help="read cached metadata only")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("check")
+    ex = sub.add_parser("exemplars")
+    ex.add_argument("--propose", action="store_true", required=True)
+    ex.add_argument("--output", type=Path, help="new output path for a fresh proposal")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    if not (root / "lens.yaml").exists():
+        root = root / "hyperlens"
+    state = args.state or root / ".state"
+    cfg, themes, anchors = load_catalog(root)
+    out = getattr(args, "output", None) or root / "exemplars.yaml"
+    if args.command == "exemplars" and out.exists():
+        parser.error(f"{out} already exists; use --output with a new filename")
+    client = Client(state / "http", cfg["sources"]["contact_email"], args.offline)
+    encoder = Encoder(state / "embeddings", cfg["embedding"]["model"], offline=args.offline)
+    owner, evidence = resolve_anchors(client, root, anchors, cfg)
+    people = coauthor_ids(client, evidence, cfg["people_always_screened"])
+    journals = journal_ids(client, cfg["sources"]["journals"])
+    verify_profiles(cfg, owner, people, journals)
+    encoder.encode(anchors)
+    catalog = dict(model=cfg["embedding"]["model"], revision=REVISION, owner=owner, people=people,
+                   journals=journals, anchors=anchors)
+    save(state / "catalog.json", json.dumps(catalog, ensure_ascii=False, indent=2).encode())
+    for a in anchors:
+        print(f'{a["key"]}: {a["status"]}, abstract={a["abstract_source"]}')
+    print(f"{len(anchors)} resolved anchors; {len(themes)} themes; {len(people)} co-authors; {len(journals)} journals")
+    if args.command == "exemplars":
+        warnings = []
+        papers = merge_references(chain(oa_references(client, anchors), s2_references(client, anchors, warnings)), anchors)
+        result = proposals(anchors, themes, papers, encoder, cfg["exemplars"]["auto_per_theme"])
+        for msg in warnings:
+            print(msg, file=sys.stderr)
+        print("Eligible exemplars:", {key: len(v) for key, v in result.items()})
+        content = yaml.safe_dump(result, allow_unicode=True, sort_keys=False, width=105)
+        save(out, content.encode(), exclusive=True)
+
+
+if __name__ == "__main__":
+    run()
