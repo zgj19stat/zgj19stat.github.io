@@ -139,6 +139,7 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=Non
             abstract=p["arxiv_abstract"] or None,
             abstract_source="arXiv" if p["arxiv_abstract"] else None,
             judgement=p.get("judgement"),
+            assessment=p.get("assessment"),
             card=p.get("card"),
             closest=nearest,
             depth=s["depth"],
@@ -216,6 +217,10 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report, brief=Non
                 candidates=len(papers),
                 field=len(selected),
                 judged=sum(bool(p.get("judgement")) for p in selected),
+                screened=sum(bool(p.get("judgement")) for p in papers),
+                screening_pool=sum(p["score"]["included"] or bool(p.get("judgement")) for p in papers),
+                screened_out=sum(bool(p.get("judgement")) and not p["score"]["included"] for p in papers),
+                title_only=sum((p.get("assessment") or {}).get("basis") == "title" for p in papers),
                 cards=sum(bool(p.get("card")) for p in selected),
                 new=sum(map(len, new.values())),
             ),
@@ -308,6 +313,13 @@ def validate(site, minimum=0):
         "cards", 0
     ) != sum(bool(p["card"]) for p in articles.values()):
         raise ValueError("Inconsistent AI coverage")
+    counts = meta["counts"]
+    if "screened" in counts and not (
+        counts["screened"] == counts["judged"] + counts["screened_out"]
+        and counts["screening_pool"] == len(ids) + counts["screened_out"]
+        and 0 <= counts["title_only"] <= counts["screened"] <= counts["screening_pool"]
+    ):
+        raise ValueError("Inconsistent screening coverage")
     groups = read("today.json")["groups"]
     new_ids = {k for i, k in enumerate(ids) if pts["flags"][i] & 2}
     if {k for v in groups.values() for k in v} != new_ids or meta["counts"]["new"] != len(new_ids):

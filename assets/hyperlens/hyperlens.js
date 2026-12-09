@@ -117,9 +117,14 @@ function mount(model) {
     [
       L.updated(dateLabel(meta.updated_at, L)),
       L.count(meta.counts.field),
-      L.judged(meta.counts.judged),
+      meta.counts.screened == null
+        ? L.judged(meta.counts.judged)
+        : L.screened(meta.counts.screened, meta.counts.screening_pool),
+      meta.counts.screened_out ? L.screenedOut(meta.counts.screened_out) : null,
       L.guides(meta.counts.cards || 0),
-    ].join(" · "),
+    ]
+      .filter(Boolean)
+      .join(" · "),
   );
   const info = el("details"),
     summary = el("summary", "", L.about);

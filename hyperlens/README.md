@@ -146,9 +146,10 @@ harvests with successful live deployments complete the M3 acceptance check.
 
 ### Paper assessment and reading guides (M4)
 
-Each paper has a SPECTER score. The footer counts papers in the field, AI relevance
-assessments and reading guides separately. The reader processes the initial core
-first. Grades 1–3 update the ring, grade 0 removes the candidate from the display,
+Each paper has a SPECTER score. The footer shows how many eligible papers received an AI assessment,
+including papers subsequently judged out of scope. Every eligible paper enters the
+assessment queue. Papers without an accessible abstract receive a provisional,
+title-only assessment and keep their previous placement until an abstract is available. Grades 1–3 update the ring, grade 0 removes the candidate from the display,
 and an included paper with a verified direct citation stays in the core. The closest
 SPECTER work and the work named by the reader are displayed separately.
 
@@ -165,13 +166,23 @@ python -m hyperlens.enrich --root . --data /path/to/staging-data --backend codex
 python -m hyperlens validate-site /path/to/staging-data/site
 ```
 
-The production collection remains at **10:16 Singapore time**. After deployment,
-install the local reader from a persistent checkout of the released source with
-`python scripts/install-worker.py` on the owner's Mac (local time set to Singapore).
-It uses the logged-in Codex and GitHub CLIs at 11:47. launchd catches up after sleep.
+GitHub collects at **10:16 Singapore time**. On the owner's Mac, use a persistent
+Python environment with the reader dependencies and run `python scripts/install-worker.py`.
+This installs a snapshot of the worker and a launchd job at **11:47 Singapore time**
+(Mac time zone set to Singapore). Missed calendar runs resume on wake. Before
+the full-queue configuration reaches master, the job writes its receipts to
+`~/.local/state/hyperlens/pending-codex.json`. After merge, the same job publishes
+validated results with the signed-in GitHub account.
+
+The reader requests GPT-6.2 Sol with xhigh reasoning. If the account cannot select
+Sol it requests the account default with the same effort and records the effective
+model. Quota exhaustion leaves pending papers for the next run. Completed papers
+are reused across collection days; a changed embedding or prompt version invalidates
+the earlier judgement. Reading guides and daily briefs have separate limits.
+Use `--assess-only` to backfill grades and bilingual explanations.
 The optional Claude workflow checks the repository secret after a successful
-collection and skips its worker when absent. Both use the configured daily call
-limits and validate structured output before publication. Public state contains
+collection and skips its worker when absent. The Claude worker can supply guides and briefs. Relevance assessments use Codex.
+Structured results are validated before publication. Public state contains
 the generated results and receipts. Raw full text, prompts and publisher
 abstracts fetched for the reading pass stay out of the data branch.
 

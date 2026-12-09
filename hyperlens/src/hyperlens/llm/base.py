@@ -2,8 +2,19 @@
 
 import json
 import subprocess
+import re
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+
+DESKTOP_CODEX = Path(
+    "/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
+)
+
+
+def codex_binary():
+    return os.environ.get("HYPERLENS_CODEX") or (str(DESKTOP_CODEX) if DESKTOP_CODEX.is_file() else "codex")
+
 
 TEXT = {"type": "string"}
 FIELDS = ("problem", "setting", "method", "evaluation", "results", "limitations")
@@ -77,14 +88,14 @@ def check(value, schema):
             check(item, schema["items"])
 
 
-def run(backend, task, prompt, schema, model):
+def run_with_model(backend, task, prompt, schema, model, effort=None):
     with TemporaryDirectory(prefix="hyperlens-reader-") as tmp:
         output = Path(tmp) / "result.json"
         if backend == "codex":
             spec = Path(tmp) / "schema.json"
             spec.write_text(json.dumps(schema))
             cmd = [
-                "codex",
+                codex_binary(),
                 "exec",
                 "--ignore-user-config",
                 "--ephemeral",
@@ -96,7 +107,7 @@ def run(backend, task, prompt, schema, model):
                 "-c",
                 'web_search="disabled"',
                 "-c",
-                'model_reasoning_effort="low"',
+                "model_reasoning_effort=" + json.dumps(effort or "low"),
                 "--output-schema",
                 str(spec),
                 "-o",
@@ -122,13 +133,42 @@ def run(backend, task, prompt, schema, model):
                 "--model",
                 model,
             ]
-        result = subprocess.run(cmd, cwd=tmp, input=prompt, capture_output=True, text=True, timeout=300)
+        result = subprocess.run(
+            cmd,
+            cwd=tmp,
+            input=prompt,
+            capture_output=True,
+            text=True,
+            timeout=900 if effort == "xhigh" else 300,
+        )
         if result.returncode:
-            message = (result.stderr + result.stdout).lower()
-            limited = any(t in message for t in ("rate limit", "usage limit", "quota exceeded", "429"))
+            logs = (result.stderr + result.stdout).lower()
+            # The Codex CLI echoes the input. Only inspect diagnostic lines for service errors.
+            message = (
+                "\n".join(line for line in logs.splitlines() if line.startswith("error:"))
+                if backend == "codex"
+                else logs
+            )
+            if "model_not_in_accessible_catalog" in message or '"code":"model_not_found"' in message:
+                raise RuntimeError("model unavailable")
+            limited = any(
+                t in message
+                for t in ("rate limit", "usage limit", "quota exceeded", "http 429", "status 429")
+            )
             raise RuntimeError(
                 "usage limit" if limited else f"{backend} exited {result.returncode} during {task}"
             )
         if backend == "codex":
-            return json.loads(output.read_text())
-        return json.loads(result.stdout)["structured_output"]
+            header = result.stderr.partition("\nuser\n")[0]
+            selected = re.search(r"^model:\s*(\S+)\s*$", header, re.M)
+            reasoning = re.search(r"^reasoning effort:\s*(\S+)\s*$", header, re.M)
+            if effort and (not reasoning or reasoning[1] != effort):
+                raise ValueError("CLI did not confirm the configured reasoning effort")
+            if not selected:
+                raise ValueError("CLI did not confirm the selected model")
+            return json.loads(output.read_text()), selected[1]
+        return json.loads(result.stdout)["structured_output"], model
+
+
+def run(backend, task, prompt, schema, model, effort=None):
+    return run_with_model(backend, task, prompt, schema, model, effort)[0]

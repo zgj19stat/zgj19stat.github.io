@@ -164,14 +164,16 @@ llm:
       where: github_actions            # optional: runs only if the secret CLAUDE_CODE_OAUTH_TOKEN exists;
                                        # then right after the daily collection
       models: {judge: haiku, card: sonnet, name: sonnet, brief: sonnet}   # every task writes en and zh text
-      daily_calls: {judge: 12, card: 15, name: 0, brief: 1}
+      daily_calls: {judge: 0, card: 15, name: 0, brief: 1}
     codex:
       enabled: true                    # owner's decision 2026-12-09: once a day
       where: owner_computer            # ChatGPT sign-in stays on that machine
       run_at: "11:47"                  # local time (UTC+8); launchd / Task Scheduler / systemd timer, catches up after sleep
-      models: {judge: default, card: default, name: default, brief: default}
-      daily_calls: {judge: 12, card: 15, name: 0, brief: 1}
-  judge_batch_size: 20
+      models: {judge: gpt-6.2-sol, card: gpt-6.2-sol, name: default, brief: gpt-6.2-sol}
+      reasoning_effort: xhigh
+      judge_workers: 3
+      daily_calls: {judge: null, card: 15, name: 0, brief: 1}  # Judge the entire eligible queue.
+  judge_batch_size: 12
   prompt_version: 1
   fail_open: true   # the site updates without LLM results; unjudged papers are drawn hollow
 

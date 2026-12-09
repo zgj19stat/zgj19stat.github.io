@@ -83,6 +83,7 @@ export function details(dialog, store, model, L, lang) {
       if (p.judgement) {
         const why =
           p.judgement["why_" + lang] || (p.judgement.why_en && "EN · " + p.judgement.why_en);
+        if (p.assessment?.basis === "title") body.append(prose("p", "hl-meta", L.titleAssessment));
         section(L.relatedTo + " · " + p.judgement.closest_anchor, why);
         body.append(
           prose(

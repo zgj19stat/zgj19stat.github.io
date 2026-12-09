@@ -96,8 +96,12 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
         sources, "source_for", lambda p, full: dict(source="abstract", url="", abstract=p["abstract"])
     )
     calls = []
+    routes = []
 
-    def worker(backend, task, prompt, schema, model):
+    def worker(backend, task, prompt, schema, model, effort):
+        routes.append((model, effort))
+        if len(routes) == 1:
+            raise RuntimeError("model unavailable")
         calls.append(task)
         payload = json.loads(prompt.split("\nINPUT\n")[-1])
         if task == "judge":
@@ -138,7 +142,10 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
     before = calls.copy()
     enrich(root, store, "codex", runner=worker, checkpoint=checkpoint)
     assert calls == before and calls.count("judge") == 1 and calls.count("brief") == 1
-    assert load_notes(store) == json.loads(checkpoint.read_bytes())
+    notes = load_notes(store)
+    assert notes == json.loads(checkpoint.read_bytes())
+    assert routes[:2] == [("gpt-6.2-sol", "xhigh"), ("default", "xhigh")]
+    assert {p["assessment"]["model"] for p in notes["papers"].values()} == {"default"}
 
 
 def test_optional_claude_requires_structured_output(monkeypatch):
@@ -159,3 +166,37 @@ def test_optional_claude_requires_structured_output(monkeypatch):
     respond("rate limit", 1)
     with pytest.raises(RuntimeError, match="usage limit"):
         base.run("claude_code", "judge", "Test paper", {}, "haiku")
+
+
+def test_title_only_keeps_candidate_on_map():
+    cfg = {"scoring": {"ring_cuts": [0.27, 0.57]}, "llm": {"prompt_version": 1}}
+    p = dict(
+        id="p",
+        embedding="e",
+        score=dict(included=True, depth=0.5, ring=1, themes=["mas"]),
+        cites_anchors=[],
+        cited_by_anchors=[],
+    )
+    entry = dict(embedding="e", version=1, judge=dict(grade=0, themes=[]), assessment=dict(basis="title"))
+    notes = {"papers": {"p": entry}}
+    assert materialize([p], notes, cfg)[0]["score"] == p["score"]
+    entry["assessment"]["basis"] = "abstract"
+    assert not materialize([p], notes, cfg)[0]["score"]["included"]
+
+
+def test_codex_records_effective_model_and_checks_effort(monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    def reply(cmd, **kwargs):
+        assert 'model_reasoning_effort="xhigh"' in cmd and "--model" not in cmd
+        Path(cmd[cmd.index("-o") + 1]).write_text('{"items":[]}')
+        return SimpleNamespace(
+            returncode=0, stdout="", stderr="model: example-default\nreasoning effort: xhigh\nuser\n"
+        )
+
+    monkeypatch.setattr(base.subprocess, "run", reply)
+    assert base.run_with_model("codex", "judge", "x", {}, "default", "xhigh") == (
+        {"items": []},
+        "example-default",
+    )

@@ -33,6 +33,29 @@ def available_abstract(paper):
                 return abstract
         except (requests.RequestException, ValueError, KeyError):
             continue
+    return preprint_abstract(paper)
+
+
+def preprint_abstract(paper):
+    """Accept a title-search hit only when its title and an author match the paper."""
+    from xml.etree import ElementTree
+    from ..resolve import NS, match_title, same_name
+
+    try:
+        reply = requests.get(
+            "https://export.arxiv.org/api/query",
+            params={"search_query": 'ti:"' + paper["title"].replace('"', "") + '"', "max_results": 4},
+            timeout=12,
+        )
+        reply.raise_for_status()
+        for entry in ElementTree.fromstring(reply.content).findall("a:entry", NS):
+            if not match_title(entry.findtext("a:title", "", NS), paper["title"]):
+                continue
+            authors = [a.text or "" for a in entry.findall("a:author/a:name", NS)]
+            if any(same_name(a, b["name"]) for a in authors for b in paper["authors"]):
+                return " ".join(entry.findtext("a:summary", "", NS).split())
+    except (requests.RequestException, ElementTree.ParseError):
+        pass
     return ""
 
 

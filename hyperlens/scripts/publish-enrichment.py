@@ -1,6 +1,7 @@
 """Publish a staged update with an explicit lease, preserving a concurrent harvest."""
 
 import argparse
+import base64
 import fcntl
 import json
 import os
@@ -16,6 +17,11 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--root", type=Path, required=True)
 parser.add_argument("--backend", required=True, choices=["codex", "claude_code"])
 parser.add_argument("--checkout", type=Path, help="Actions' authenticated data checkout")
+parser.add_argument(
+    "--scheduled", action="store_true", help="Stage locally until the full-queue reader is on master"
+)
+parser.add_argument("--stage-only", action="store_true", help="Save private receipts without publishing")
+parser.add_argument("--assess-only", action="store_true", help="Defer reading guides and briefs")
 args = parser.parse_args()
 root = args.root.resolve()
 sys.path.insert(0, str(root / "src"))
@@ -31,17 +37,26 @@ def git(folder, *argv):
     return subprocess.check_output(["git", "-C", str(folder), *argv], text=True).strip()
 
 
-def combine(current, added, version):
+def combine(data, added, version):
+    current = load_notes(data)
+    active = {p["id"]: p["embedding"] for p in json.loads((data / "state/records.json").read_bytes())}
     # A retry merges independent backend receipts into the latest canonical state.
     current["cache"].update(added.get("cache", {}))
     for key, item in added.get("papers", {}).items():
-        if item.get("version") != version or not item.get("judge"):
+        if (
+            item.get("version") != version
+            or not item.get("judge")
+            or item.get("embedding") != active.get(key)
+        ):
             continue
         old = current["papers"].get(key)
         if not old or old.get("version") != version or old.get("embedding") != item.get("embedding"):
             current["papers"][key] = item
-        elif not old.get("judge"):
-            old.update(item)
+        elif not old.get("judge") or (
+            (old.get("assessment") or {}).get("basis") == "title"
+            and (item.get("assessment") or {}).get("basis") == "abstract"
+        ):
+            current["papers"][key] = item
         elif item.get("card") and not old.get("card") and item["judge"] == old["judge"]:
             old["card"] = item["card"]
     for day, per_backend in added.get("calls", {}).items():
@@ -77,19 +92,34 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             ],
             check=True,
         )
+    stage_only = args.stage_only
+    if args.scheduled and not stage_only:
+        raw = subprocess.check_output(
+            ["gh", "api", f"repos/{repo}/contents/hyperlens/lens.yaml?ref=master", "--jq", ".content"]
+        )
+        released = yaml.safe_load(base64.b64decode(raw))["llm"]["backends"]["codex"]
+        stage_only = not (
+            released.get("reasoning_effort") == "xhigh"
+            and "judge" in released["daily_calls"]
+            and released["daily_calls"]["judge"] is None
+        )
     base = git(data, "rev-parse", "HEAD")
     version = yaml.safe_load((root / "lens.yaml").read_text())["llm"]["prompt_version"]
     cache = state / ("pending-" + args.backend + ".json")
     ledger = data / "state/enrichment.json"
     if cache.is_file():
-        notes = combine(load_notes(data), json.loads(cache.read_bytes()), version)
+        notes = combine(data, json.loads(cache.read_bytes()), version)
         save(ledger, json.dumps(notes, ensure_ascii=False).encode())
     try:
-        enrich(root, data, args.backend, checkpoint=cache)
+        limits = {"card": 0, "brief": 0} if args.assess_only else None
+        enrich(root, data, args.backend, checkpoint=cache, limits=limits)
     finally:
         if ledger.exists():
             save(cache, ledger.read_bytes())
     if not cache.exists():
+        sys.exit(0)
+    if stage_only:
+        print(f"Local assessment results saved to {cache}.", flush=True)
         sys.exit(0)
     added = json.loads(cache.read_bytes())
     for attempt in range(3):
@@ -98,7 +128,7 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             base = git(data, "rev-parse", "FETCH_HEAD")
             # data is an isolated, disposable staging checkout.
             git(data, "checkout", "--detach", "--force", base)
-            notes = combine(load_notes(data), added, version)
+            notes = combine(data, added, version)
             save(ledger, json.dumps(notes, ensure_ascii=False).encode())
             rebuild(root, data, notes)
         git(data, "add", "--", "site", "state")
