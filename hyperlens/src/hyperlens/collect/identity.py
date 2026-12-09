@@ -28,6 +28,17 @@ def alias(value):
     return None
 
 
+def arxiv_month(uid):
+    """The identifier bounds the latest possible month of a preprint's first release."""
+    if not uid.startswith("arxiv:"):
+        return None
+    match = re.match(r"arxiv:(?:[^/]+/)?(\d{2})(0[1-9]|1[0-2])", uid)
+    if not match:
+        return None
+    year, month = match.groups()
+    return ("19" if int(year) >= 91 else "20") + year + "-" + month
+
+
 def links(ids):
     out = {}
     for a in sorted(ids):
@@ -82,11 +93,15 @@ def merge(rows):
         work = dict(versions[0])
         # A repository ID survives transition to a journal version.
         uid = next((k for k in ids if k.startswith("arxiv:")), ids[0])
-        dates = [r["date"] for r in versions if r.get("date")]
+        releases = [r["date"] for r in versions if r["source"] == "arxiv-version" and r.get("date")]
+        dates = [r["date"] for r in versions if r.get("date") and (not releases or r["published"])]
+        dates.extend(releases)
+        dates.extend(r["known_first"] for r in versions if r.get("known_first"))
         work.update(
             id=uid,
             aliases=ids,
             date=min(dates, default=None),
+            arxiv_first=min(releases, default=None),
             links=links(ids),
             sources=sorted({r["source"] for r in versions}),
             abstract=max((r.get("abstract", "") for r in versions), key=len),

@@ -45,9 +45,7 @@ def restore_versions(rows, known):
             continue
         ids = set(row["aliases"]) | {entry[1] for entry in prior}
         dates = [entry[2] for entry in prior if len(entry) > 2]
-        if row.get("date"):
-            dates.append(row["date"])
-        yield dict(row, aliases=sorted(ids), date=min(dates, default=None))
+        yield dict(row, aliases=sorted(ids), known_first=min(dates, default=None))
 
 
 def remember_identities(known, papers, end):
@@ -92,7 +90,7 @@ def bootstrap(args, root, state, cfg, themes, catalog, client, encoder):
 def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, minimum):
     anchors = catalog["anchors"]
     examples = yaml.safe_load((root / cfg["exemplars"]["file"]).read_bytes())
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(b"verified-arxiv-v1")
     for path in (root / "lens.yaml", root / "exemplars.yaml", root.parent / "_data/publications.yml"):
         digest.update(path.read_bytes())
     for a in anchors:
@@ -117,7 +115,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     primary = captured(record / "primary.json", client.offline, fetch)
     rows, exemplars, coverage = primary["rows"], primary["exemplars"], primary["coverage"]
     current = work / "current"
-    index = current / "identities.json"
+    index = current / "versions.json"
     known = json.loads(index.read_bytes()) if index.is_file() else {}
     known = {key: entry for key, entry in known.items() if entry[0] <= end}
     rows = list(restore_versions(rows, known))
@@ -160,7 +158,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     with tempfile.TemporaryDirectory(dir=work) as staging:
         tmp = Path(staging) / "snapshot"
         tmp.mkdir()
-        write_json(tmp / "identities.json", identities)
+        write_json(tmp / "versions.json", identities)
         write_json(tmp / "candidates.json", papers)
         build(tmp / "site", cfg, themes, anchors, papers, start, end, primary["observed_at"], report)
         check = validate(tmp / "site", minimum)

@@ -51,7 +51,7 @@ The end date is inclusive and defaults to yesterday in UTC. The bootstrap covers
 seven complete UTC dates. The collectors read the arXiv OAI update stream, the
 configured Crossref journals, the OpenAlex co-author and citation graph, and
 Semantic Scholar citation edges. A paper is eligible if its earliest known
-appearance falls in the window. Version resolution prefers shared identifiers;
+appearance falls in the window. For arXiv-linked works the collector verifies the Atom first-version date and rejects IDs issued in a month before the window. OAI update dates and revisions cannot pull an older paper into a new window. Version resolution prefers shared identifiers;
 a preprint and journal record can also match on a unique, identical normalized
 title and the same ordered author surnames and first initials. The published
 record supplies the display metadata. Only a verified arXiv abstract is included

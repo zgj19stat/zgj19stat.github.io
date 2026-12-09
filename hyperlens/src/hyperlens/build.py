@@ -10,6 +10,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
 from .embed import REVISION
+from .collect.identity import alias, arxiv_month
 from .place import layout, position
 
 COLUMNS = ["id", "x", "y", "ring", "themes", "dir", "a1", "a2", "month", "flags"]
@@ -120,6 +121,7 @@ def build(site, cfg, themes, anchors, papers, start, end, now, report):
             )
         }
         detail.update(
+            arxiv_first=p.get("arxiv_first"),
             abstract=p["arxiv_abstract"] or None,
             abstract_source="arXiv" if p["arxiv_abstract"] else None,
             judgement=None,
@@ -214,6 +216,14 @@ def validate(site, minimum=0):
                 raise ValueError(f"Invalid paper shard or missing identity: {k}")
             if p["abstract"] and (p["abstract_source"] != "arXiv" or not p["links"].get("arxiv")):
                 raise ValueError("Unexpected public abstract provenance")
+            if p["links"].get("arxiv"):
+                month = arxiv_month(alias(p["links"]["arxiv"]))
+                if (
+                    not p.get("arxiv_first")
+                    or p["arxiv_first"] < p["date"]
+                    or (month and month < meta["window"]["start"][:7])
+                ):
+                    raise ValueError("Unverified arXiv first appearance or historical preprint")
             articles[k] = p
     if set(articles) != set(ids):
         raise ValueError("Paper shards and point IDs differ")

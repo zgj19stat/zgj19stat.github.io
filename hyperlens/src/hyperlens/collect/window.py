@@ -2,7 +2,7 @@ from ..catalog import normalized
 from ..resolve import match_title
 from ..transport import Unavailable, batches
 from . import arxiv, crossref, openalex, s2
-from .identity import alias, merge
+from .identity import alias, arxiv_month, merge
 from .versions import enrich_versions
 
 
@@ -84,6 +84,8 @@ def candidates(rows, anchors, start, end):
         if (
             ids & owners
             or normalized(w["title"]) in titles
+            or any(arxiv_month(i) and arxiv_month(i) < start[:7] for i in ids)
+            or (any(i.startswith("arxiv:") for i in ids) and not w["arxiv_first"])
             or not w["date"]
             or not start <= w["date"] <= end
         ):

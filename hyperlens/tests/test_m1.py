@@ -275,3 +275,14 @@ def test_late_preprint_link_preserves_id_date_and_discovery():
     separated = [row("arxiv:2612.1"), row("doi:10.1/test")]
     reconciled = merge(restore_versions(separated, known))
     assert len(reconciled) == 1 and reconciled[0]["date"] == "2026-12-01"
+
+
+def test_oai_update_and_graph_dates_cannot_make_old_preprints_new():
+    old = row("arxiv:0903.1314", when="2026-12-04", published=False, source="arxiv")
+    updated = row("arxiv:2612.00001", when="2026-12-05", published=False, source="arxiv")
+    v1 = row("arxiv:2612.00001", when="2026-12-01", published=False, source="arxiv-version")
+    assert not candidates([old, updated, v1], [], "2026-12-02", "2026-12-08")
+    assert not candidates([updated], [], "2026-12-02", "2026-12-08")
+    v1["date"] = "2026-12-03"
+    (selected,) = candidates([updated, v1], [], "2026-12-02", "2026-12-08")
+    assert selected["date"] == "2026-12-03"

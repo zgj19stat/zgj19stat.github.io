@@ -6,7 +6,7 @@ from ..catalog import normalized
 from ..transport import batches
 from .arxiv import preprints
 from . import openalex
-from .identity import alias, merge
+from .identity import alias, arxiv_month, merge
 
 
 def author_signature(work):
@@ -53,12 +53,11 @@ def enrich_versions(client, rows, start, end):
     for group in batches(dois):
         for w in openalex.pages(client, "doi:" + "|".join(group)):
             added.append(openalex.record(w, "openalex-version"))
-    known = {alias(r["aliases"][0]) for r in rows if r["source"] == "arxiv"}
     arxids = {
         a[6:]
-        for r in in_window + added
+        for r in rows + added
         for v in r["aliases"]
-        if (a := alias(v)) and a.startswith("arxiv:") and a not in known
+        if (a := alias(v)) and arxiv_month(a) and arxiv_month(a) >= start[:7]
     }
     added.extend(preprints(client, arxids))
     added.extend(corroborate_versions(rows + added))
