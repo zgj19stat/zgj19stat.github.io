@@ -119,7 +119,7 @@ export const copy = {
     dateLocale: "en-US",
   },
   zh: {
-    title: "超透镜",
+    title: "学术透镜",
     linkLabels: {
       doi: "DOI",
       arxiv: "arXiv",

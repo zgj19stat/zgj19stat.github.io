@@ -24,9 +24,9 @@ site:
       nav_label: Hyperlens       # after "Research"
     zh:
       path: /cn/hyperlens/
-      title: 超透镜
+      title: 学术透镜
       tagline: 透过我的研究超图，看整个学术社区。
-      nav_label: 超透镜           # after "学术研究"
+      nav_label: 学术透镜         # after "学术研究"
   # On the Chinese page, theme names, anchor labels and titles, paper titles, author names and
   # venues stay in English, as on the homepage's Chinese research page.
 
