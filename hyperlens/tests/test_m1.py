@@ -262,3 +262,16 @@ def test_failed_snapshot_preserves_last_successful_site(tmp_path, monkeypatch):
         window.snapshot(*args, 2)
     assert (tmp_path / "current").resolve() == target
     assert validate(target / "site", 1)["points"] == 1
+
+
+def test_late_preprint_link_preserves_id_date_and_discovery():
+    from hyperlens.window import remember_identities, restore_versions
+
+    original = {"id": "doi:10.1/test", "aliases": ["doi:10.1/test"], "date": "2026-12-04"}
+    known = remember_identities({}, [original], "2026-12-07")
+    joined = {"id": "arxiv:2612.1", "aliases": ["arxiv:2612.1", "doi:10.1/test"], "date": "2026-12-01"}
+    known = remember_identities(known, [joined], "2026-12-08")
+    assert joined["id"] == original["id"] and not joined["new"]
+    separated = [row("arxiv:2612.1"), row("doi:10.1/test")]
+    reconciled = merge(restore_versions(separated, known))
+    assert len(reconciled) == 1 and reconciled[0]["date"] == "2026-12-01"

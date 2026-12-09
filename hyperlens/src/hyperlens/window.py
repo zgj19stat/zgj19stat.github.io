@@ -13,6 +13,7 @@ import yaml
 
 from .build import build, validate, write_json
 from .collect.versions import enrich_versions
+from .collect.identity import alias
 from .collect.window import candidates, collect, one_hop
 from .score import score
 from .transport import Unavailable, save
@@ -33,6 +34,36 @@ def attach_scores(papers, anchors, exemplars, themes, encoder, cfg):
     for p, s in zip(papers, scores):
         p["score"] = s
     return thresholds
+
+
+def restore_versions(rows, known):
+    """Carry a prior identity bridge and first appearance into a new harvest."""
+    for row in rows:
+        prior = [known[key] for value in row["aliases"] if (key := alias(value)) in known]
+        if not prior:
+            yield row
+            continue
+        ids = set(row["aliases"]) | {entry[1] for entry in prior}
+        dates = [entry[2] for entry in prior if len(entry) > 2]
+        if row.get("date"):
+            dates.append(row["date"])
+        yield dict(row, aliases=sorted(ids), date=min(dates, default=None))
+
+
+def remember_identities(known, papers, end):
+    # A published version keeps the link a visitor saved for its preprint (and vice versa).
+    redirects = {}
+    for work in papers:
+        prior = [known[k][:2] for k in work["aliases"] if k in known]
+        first, uid = min(prior, default=(end, work["id"]))
+        work["id"] = uid
+        work["new"] = first == end
+        entry = [first, uid, work["date"]]
+        for _, previous_id in prior:
+            redirects[previous_id] = entry
+        for key in work["aliases"]:
+            known[key] = entry
+    return {key: redirects.get(entry[1], entry) for key, entry in known.items()}
 
 
 def bootstrap(args, root, state, cfg, themes, catalog, client, encoder):
@@ -85,6 +116,11 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
 
     primary = captured(record / "primary.json", client.offline, fetch)
     rows, exemplars, coverage = primary["rows"], primary["exemplars"], primary["coverage"]
+    current = work / "current"
+    index = current / "identities.json"
+    known = json.loads(index.read_bytes()) if index.is_file() else {}
+    known = {key: entry for key, entry in known.items() if entry[0] <= end}
+    rows = list(restore_versions(rows, known))
     initial = candidates(rows, anchors, start, end)
     print(f"{len(initial)} distinct candidates before the core hop", flush=True)
     attach_scores(initial, anchors, exemplars, themes, encoder, cfg)
@@ -99,7 +135,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     core_hash = hashlib.sha256(json.dumps([p["aliases"] for p in core]).encode()).hexdigest()[:16]
     hop = captured(record / ("hop-" + core_hash + ".json"), client.offline, expand)
     all_aliases = {k for w in initial for k in w["aliases"]}
-    pool = candidates(rows + hop["rows"], anchors, start, end)
+    pool = candidates(rows + list(restore_versions(hop["rows"], known)), anchors, start, end)
     fresh = [w for w in pool if not all_aliases.intersection(w["aliases"])]
     # Cap new identities, never trim an identity bridge back to a primary record.
     keep = {w["id"] for w in fresh[:200]}
@@ -118,22 +154,13 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         exemplar_title_only=[e["uid"] for e in exemplars if not e["abstract"]],
         thresholds=thresholds,
     )
-    current = work / "current"
-    previous = {}
-    if (current / "discovery.json").exists():
-        previous = json.loads((current / "discovery.json").read_bytes())
-    discovery = dict(previous)
-    for w in papers:
-        first = min([end] + [previous[k] for k in w["aliases"] if k in previous])
-        for k in w["aliases"]:
-            discovery[k] = first
-        w["new"] = first == end
+    identities = remember_identities(known, papers, end)
     snapshots = work / "snapshots"
     snapshots.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work) as staging:
         tmp = Path(staging) / "snapshot"
         tmp.mkdir()
-        write_json(tmp / "discovery.json", discovery)
+        write_json(tmp / "identities.json", identities)
         write_json(tmp / "candidates.json", papers)
         build(tmp / "site", cfg, themes, anchors, papers, start, end, primary["observed_at"], report)
         check = validate(tmp / "site", minimum)
