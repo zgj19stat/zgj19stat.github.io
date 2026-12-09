@@ -210,9 +210,8 @@ python -m hyperlens audit --data /path/to/staged-slice
 ```
 
 Directions use UMAP and HDBSCAN on each paper's primary theme, and retain IDs when
-membership overlaps the previous set. The People tab uses verified OpenAlex author
-IDs. The Fronts tab shows theme overlap and, with 24 complete months of data,
-direction momentum. The audit samples recent excluded candidates in four bands.
+membership overlaps the previous set. The Fronts tab shows theme overlap and,
+with 24 complete months of data, direction momentum. The audit samples recent excluded candidates in four bands.
 The interval includes sampling uncertainty and bounds the effects of unresolved
 samples whose abstracts could not be verified. Its estimate applies to the
 collected pool in the stated audit period.

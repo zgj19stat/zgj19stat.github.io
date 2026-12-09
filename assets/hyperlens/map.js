@@ -173,67 +173,6 @@ export function field(view, model, state, strings, store, onWork, onPaper) {
     c.opacity = alpha;
     return c.toString();
   }
-  function drawResearchLayers(scale) {
-    if (!state.people && !state.directions) return;
-    const visible = points.filter(
-      (p) =>
-        matches(p, state.selected, state.month, state.maxRing) &&
-        (!state.work || anchors[p.anchor].key === state.work),
-    );
-    if (state.people) {
-      const papers = new Set(visible.map((p) => p.id));
-      const people = state.people.people.filter((p) => p.papers.some((id) => papers.has(id)));
-      const positions = new Map(people.map((p) => [p.id, p]));
-      ctx.strokeStyle = "#c6d8edd0";
-      ctx.globalAlpha = 0.24;
-      ctx.lineWidth = 1 / scale;
-      ctx.beginPath();
-      for (const [a, b] of state.people.edges || []) {
-        const first = positions.get(a),
-          second = positions.get(b);
-        if (!first || !second) continue;
-        ctx.moveTo(first.x, first.y);
-        ctx.lineTo(second.x, second.y);
-      }
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "#f2d09c";
-      for (const person of people) {
-        arc(person.x, person.y, 3.2 / scale);
-        ctx.fill();
-      }
-    }
-    if (state.directions) {
-      const identifiers = new Set(visible.map((p) => lens.directions[p.dir]?.id));
-      const labels = [];
-      const labelSize = 11 / scale;
-      ctx.font = `600 ${labelSize}px system-ui`;
-      for (const d of [...state.directions.directions].sort((a, b) => b.count - a.count)) {
-        if (!identifiers.has(d.id)) continue;
-        const name = document.documentElement.lang.startsWith("zh") ? d.name_zh : d.name;
-        const w = ctx.measureText(name).width;
-        const [left, top] = screen({ x: d.x - w / 2, y: d.y - labelSize });
-        const box = { left, top, right: left + w * scale, bottom: top + 14 };
-        if (box.left < 0 || box.right >= width || box.top < 0 || box.bottom >= height) continue;
-        if (Math.hypot(d.x, d.y) < inner + 12 / scale) continue;
-        if (
-          labels.some(
-            (r) =>
-              box.left < r.right + 4 &&
-              box.right + 4 > r.left &&
-              box.top < r.bottom + 3 &&
-              box.bottom + 3 > r.top,
-          )
-        )
-          continue;
-        labels.push(box);
-        ctx.fillStyle = "#111a2a";
-        ctx.fillRect(d.x - w / 2 - 3 / scale, d.y - labelSize, w + 6 / scale, 15 / scale);
-        ctx.fillStyle = color.get(d.theme);
-        ctx.fillText(name, d.x - w / 2, d.y);
-      }
-    }
-  }
   function draw(now) {
     raf = null;
     if (!width || !view.clientWidth) return;
@@ -304,7 +243,6 @@ export function field(view, model, state, strings, store, onWork, onPaper) {
       }
     }
     ctx.globalAlpha = 1;
-    drawResearchLayers(scale);
     const glass = ctx.createRadialGradient(-inner * 0.25, -inner * 0.38, 0, 0, 0, inner);
     glass.addColorStop(0, "#253a50");
     glass.addColorStop(1, "#152333");

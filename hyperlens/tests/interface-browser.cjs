@@ -59,6 +59,7 @@ async function audit(page, state) {
         const [lens, pts] = meta;
         assert.equal(await page.locator("[data-theme]").count(), lens.themes.length);
         assert.equal(await page.locator(".hl-map").isVisible(), width >= 900);
+        assert.equal(await page.locator('[data-tab="people"]').count(), 0);
         if (output && width === 1360)
           await page.screenshot({ fullPage: true, path: path.join(output, "m2-" + lang + ".png") });
         for (let n = 0; n <= 2; n++) {
@@ -126,7 +127,14 @@ async function audit(page, state) {
             (before) => document.querySelector(".hl-anchor").getAttribute("style") !== before,
             before,
           );
-          await page.locator(".hl-map-tools button").last().click();
+          const reset = page.locator(".hl-map-tools").getByRole("button");
+          assert.equal(await reset.count(), 1);
+          assert.equal(await reset.innerText(), lang === "en" ? "Reset view" : "还原视图");
+          await reset.click();
+          await page.waitForFunction(
+            (before) => document.querySelector(".hl-anchor").getAttribute("style") === before,
+            before,
+          );
         }
         await page.locator(".hl-paper").first().click();
         await page.locator(".hl-dialog[open] .hl-dialog-body .hl-links").first().waitFor();

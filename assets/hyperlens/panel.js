@@ -272,43 +272,6 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         }
         if (!jobs.length) panel.append(prose("p", "hl-empty", L.noNew));
         await Promise.all(jobs);
-      } else if (state.tab === "people") {
-        const payload = await store.get("people.json");
-        if (version !== serial) return;
-        const people = payload.people.filter((p) => p.papers.some((id) => ids.has(id)));
-        if (!people.length) panel.append(prose("p", "hl-empty", L.peopleEmpty));
-        const directions = new Map(lens.directions.map((d) => [d.id, d]));
-        const display = (person) => {
-          const direction = directions.get(person.direction);
-          const meta = [
-            direction && (lang === "zh" ? direction.name_zh : direction.name),
-            person.recent && L.peopleRecent(person.recent),
-            person.citations && L.authorCites(person.citations),
-            person.hops && L.authorHops(person.hops),
-          ].filter(Boolean);
-          const row = el("section", "hl-group");
-          row.append(link(person.name, safeUrl(person.id)));
-          if (meta.length) row.append(prose("p", "hl-meta", meta.join(" · ")));
-          panel.append(row);
-        };
-        let offset = 0;
-        function morePeople() {
-          people.slice(offset, offset + 20).forEach(display);
-          offset += 20;
-          if (offset < people.length) {
-            const more = button(
-              L.more(people.length - offset),
-              () => {
-                more.remove();
-                morePeople();
-              },
-              "hl-more",
-            );
-            panel.append(more);
-          }
-          typeset(panel);
-        }
-        morePeople();
       } else if (state.tab === "fronts") {
         const payload = await store.get("fronts.json");
         if (version !== serial) return;
