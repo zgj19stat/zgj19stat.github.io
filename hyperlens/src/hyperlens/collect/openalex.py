@@ -1,3 +1,4 @@
+import os
 from collections import defaultdict
 
 from ..resolve import CR, OA, S2, inverted, match_title, plain
@@ -9,16 +10,27 @@ FIELDS = "id,doi,display_name,publication_date,type,primary_location,locations,a
 
 
 def pages(client, filters):
+    page_size = 100
     cursor = "*"
-    while cursor:
-        page = client.json(OA + "/works", filter=filters, select=FIELDS, per_page=100, cursor=cursor)
-        yield from page["results"]
-        nxt = page["meta"].get("next_cursor")
-        if not page["results"] or not nxt:
+    page_number = 1
+    keyed = bool(os.getenv("OPENALEX_API_KEY"))
+    while True:
+        # Reuse the same first-page query in both modes. OpenAlex requires a key
+        # only when advancing the cursor. Basic paging covers bounded queries.
+        paging = {"cursor": cursor} if keyed or page_number == 1 else {"page": page_number}
+        reply = client.json(OA + "/works", filter=filters, select=FIELDS, per_page=page_size, **paging)
+        results = reply["results"]
+        yield from results
+        if not results or page_number * page_size >= reply["meta"]["count"]:
             break
-        if nxt == cursor:
-            raise ValueError("Non-advancing OpenAlex cursor")
-        cursor = nxt
+        page_number += 1
+        if keyed:
+            nxt = reply["meta"].get("next_cursor")
+            if not nxt or nxt == cursor:
+                raise Unavailable("Incomplete OpenAlex cursor pagination")
+            cursor = nxt
+        elif page_number * page_size > 10_000:
+            raise Unavailable("OpenAlex query exceeds basic pagination; use a narrower date range or an API key")
 
 
 def record(w, source):

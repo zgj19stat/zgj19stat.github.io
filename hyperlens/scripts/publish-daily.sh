@@ -16,6 +16,9 @@ for attempt in 1 2 3; do
       exit 1
     }
     git show "$base:state/enrichment.json" > "$next/state/enrichment.json"
+    if git cat-file -e "$base:state/research.json" 2>/dev/null; then
+      git show "$base:state/research.json" > "$next/state/research.json"
+    fi
     PYTHONPATH="$root/src" python - "$root" "$next" <<'PY'
 from pathlib import Path
 import sys

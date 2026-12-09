@@ -11,11 +11,12 @@ function link(label, url) {
 function stats(parent, labels, values) {
   const box = el("dl", "hl-stats");
   labels.forEach((label, i) => {
+    if (values[i] === 0) return;
     const cell = el("div");
     cell.append(prose("dt", "", label), el("dd", "", values[i]));
     box.append(cell);
   });
-  parent.append(box);
+  if (box.childElementCount) parent.append(box);
 }
 
 export function details(dialog, store, model, L, lang) {
@@ -213,7 +214,7 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
     panel.dataset.view = state.tab;
     panel.setAttribute("aria-busy", "true");
     panel.scrollTop = 0;
-    const visible = points.filter((p) => matches(p, state.selected, state.month));
+    const visible = points.filter((p) => matches(p, state.selected, state.month, state.maxRing));
     const ids = new Set(visible.map((p) => p.id));
     try {
       if (state.tab === "today") {
@@ -272,6 +273,131 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         }
         if (!jobs.length) panel.append(prose("p", "hl-empty", L.noNew));
         await Promise.all(jobs);
+      } else if (state.tab === "people") {
+        const payload = await store.get("people.json");
+        if (version !== serial) return;
+        const people = payload.people.filter((p) => p.papers.some((id) => ids.has(id)));
+        if (!people.length) panel.append(prose("p", "hl-empty", L.peopleEmpty));
+        const directions = new Map(lens.directions.map((d) => [d.id, d]));
+        const display = (person) => {
+          const direction = directions.get(person.direction);
+          const meta = [
+            direction && (lang === "zh" ? direction.name_zh : direction.name),
+            person.recent && L.peopleRecent(person.recent),
+            person.citations && L.authorCites(person.citations),
+            person.hops && L.authorHops(person.hops),
+          ].filter(Boolean);
+          const row = el("section", "hl-group");
+          row.append(link(person.name, safeUrl(person.id)));
+          if (meta.length) row.append(prose("p", "hl-meta", meta.join(" · ")));
+          panel.append(row);
+        };
+        let offset = 0;
+        function morePeople() {
+          people.slice(offset, offset + 20).forEach(display);
+          offset += 20;
+          if (offset < people.length) {
+            const more = button(
+              L.more(people.length - offset),
+              () => {
+                more.remove();
+                morePeople();
+              },
+              "hl-more",
+            );
+            panel.append(more);
+          }
+          typeset(panel);
+        }
+        morePeople();
+      } else if (state.tab === "fronts") {
+        const payload = await store.get("fronts.json");
+        if (version !== serial) return;
+        const active = state.selected.map((i) => lens.themes[i].id);
+        const displayTheme = new Map(lens.themes.map((t) => [t.id, t.name]));
+        const directions = payload.directions.filter(
+          (d) => !active.length || active.includes(d.theme),
+        );
+        if (!directions.length) panel.append(prose("p", "hl-empty", L.directionEmpty));
+        if (!payload.momentum_available) panel.append(prose("p", "hl-meta", L.trendPending));
+        for (const d of [...directions].sort(
+          (a, b) => Number(b.rising) - Number(a.rising) || b.count - a.count,
+        )) {
+          const row = el("section", "hl-group");
+          row.append(
+            prose("h3", "", lang === "zh" ? d.name_zh : d.name),
+            prose("p", "", lang === "zh" ? d.description_zh : d.description),
+            prose(
+              "p",
+              "hl-meta",
+              [displayTheme.get(d.theme), L.count(d.count), d.rising && L.rising]
+                .filter(Boolean)
+                .join(" · "),
+            ),
+          );
+          if (d.momentum != null) {
+            row.append(
+              prose(
+                "p",
+                "hl-meta",
+                L.momentum(d.momentum.toFixed(2), d.lower.toFixed(2), d.upper.toFixed(2)),
+              ),
+            );
+          }
+          panel.append(row);
+        }
+        const pairs = (payload.white_space || []).filter((pair) =>
+          active.every((t) => pair.themes.includes(t)),
+        );
+        if (pairs.length) {
+          panel.append(prose("h3", "", L.overlap), prose("p", "hl-meta", L.overlapAbout));
+          const table = el("table", "hl-overlap");
+          table.setAttribute("aria-label", L.overlap);
+          const head = el("thead"),
+            headRow = el("tr");
+          headRow.append(el("td"));
+          const keys = lens.themes.filter((theme) =>
+            pairs.some((p) => p.themes.includes(theme.id)),
+          );
+          for (const t of keys) {
+            const cell = el("th", "", L.themeShort[t.id]);
+            cell.scope = "col";
+            cell.title = t.name;
+            cell.setAttribute("aria-label", t.name);
+            headRow.append(cell);
+          }
+          head.append(headRow);
+          table.append(head);
+          const body = el("tbody");
+          const lookup = new Map(pairs.map((p) => [[...p.themes].sort().join("+"), p]));
+          for (const [index, first] of keys.entries()) {
+            const row = el("tr");
+            const header = el("th", "", L.themeShort[first.id]);
+            header.scope = "row";
+            header.title = first.name;
+            header.setAttribute("aria-label", first.name);
+            row.append(header);
+            for (const [column, second] of keys.entries()) {
+              const pair = index < column && lookup.get([first.id, second.id].sort().join("+"));
+              const cell = el("td", "", pair ? pair.ratio.toFixed(2) : "");
+              if (pair) {
+                const hint = [
+                  first.name + " × " + second.name,
+                  L.overlapPapers(pair.count),
+                  pair.anchored && L.overlapAnchor,
+                ].filter(Boolean);
+                cell.title = hint.join(" · ");
+                cell.setAttribute("aria-label", [...hint, pair.ratio.toFixed(2)].join(" · "));
+                cell.classList.toggle("hl-overlap-above", pair.ratio > 1);
+                if (pair.anchored) cell.append(el("sup", "", "·"));
+              }
+              row.append(cell);
+            }
+            body.append(row);
+          }
+          table.append(body);
+          panel.append(table);
+        }
       } else if (!state.work) {
         panel.append(prose("h2", "hl-panel-title", L.allWorks));
         for (const a of lens.anchors) {
@@ -334,6 +460,7 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         // Venue totals in M1 are for the full dossier. Only present them with that scope.
         if (
           !state.selected.length &&
+          state.maxRing === 2 &&
           state.month === state.latest &&
           Object.keys(work.venues).length
         ) {

@@ -190,3 +190,34 @@ Playback opens at the latest real date. A short collection window and busy month
 replay by observed publication day. Sparse historical months each get one stop.
 Past snapshots without days show only the months present. With a single stop the
 date is shown on its own.
+
+### Historical coverage and research views (M5)
+
+The backfill command prepends a contiguous historical slice to a local copy of
+the data branch. With no `--from`, it retrieves the preceding seven days. Use the
+new snapshot as the next run's input, working backward to January 2023. The
+daily collection still extends the latest date. Backfill retains prior paper IDs,
+judgements and guides. arXiv history is collected by first submission date.
+Crossref history uses publication dates, and OpenAlex uses basic pagination for
+bounded queries when a key is unavailable. Each historical slice records the
+sources and any partial citation coverage.
+
+```sh
+python -m hyperlens backfill --previous /path/to/data-checkout --output /path/to/staged-slice
+python -m pip install -e '.[directions]'
+python -m hyperlens directions --data /path/to/staged-slice
+python -m hyperlens audit --data /path/to/staged-slice
+```
+
+Directions use UMAP and HDBSCAN on each paper's primary theme, and retain IDs when
+membership overlaps the previous set. The People tab uses verified OpenAlex author
+IDs. The Fronts tab shows theme overlap and, with 24 complete months of data,
+direction momentum. The audit samples recent excluded candidates in four bands.
+The interval includes sampling uncertainty and bounds the effects of unresolved
+samples whose abstracts could not be verified. Its estimate applies to the
+collected pool in the stated audit period.
+
+After M5 deployment, reinstall the Mac reader from the released checkout with the
+direction dependencies available to its persistent Python environment. The reader
+refreshes directions monthly and the recall audit weekly when complete windows
+are available. The current release plan ends at M5.

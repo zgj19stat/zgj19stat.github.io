@@ -5,7 +5,7 @@ import hashlib
 import json
 import os
 import tempfile
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
@@ -70,7 +70,14 @@ def bootstrap(args, root, state, cfg, themes, catalog, client, encoder):
     end = args.until or (datetime.now(timezone.utc).date() - timedelta(days=1))
     previous = getattr(args, "previous", None)
     history = read(previous / "site/meta.json")["window"] if previous else None
-    start = harvest_start(history, end) if history else end - timedelta(days=6)
+    historical = getattr(args, "command", None) == "backfill"
+    if historical:
+        end = date.fromisoformat(history["start"]) - timedelta(days=1)
+        start = args.since or max(cfg["sources"]["since"], end - timedelta(days=6))
+        if start > end:
+            raise ValueError("The historical slice must precede the existing snapshot")
+    else:
+        start = harvest_start(history, end) if history else end - timedelta(days=6)
     if start < cfg["sources"]["since"] or end >= datetime.now(timezone.utc).date():
         raise ValueError("Choose seven complete UTC days within the configured coverage")
     work = state / "m1"
@@ -89,15 +96,16 @@ def bootstrap(args, root, state, cfg, themes, catalog, client, encoder):
             end.isoformat(),
             args.min_points,
             previous=previous,
+            historical=historical,
         )
 
 
-def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, minimum, previous=None):
+def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, minimum, previous=None, historical=False):
     anchors = catalog["anchors"]
     examples = yaml.safe_load((root / cfg["exemplars"]["file"]).read_bytes())
     digest = hashlib.sha256(b"verified-arxiv-v1")
     if previous:
-        digest.update(start.encode())
+        digest.update((start + ("-historical-v2" if historical else "")).encode())
     for path in (root / "lens.yaml", root / "exemplars.yaml", root.parent / "_data/publications.yml"):
         digest.update(path.read_bytes())
     for a in anchors:
@@ -105,11 +113,12 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     record = work / "observations" / (end + "-" + digest.hexdigest()[:16])
 
     def fetch():
-        rows, exemplars, coverage = collect(client, anchors, catalog, examples, cfg, themes, start, end)
+        rows, exemplars, coverage = collect(client, anchors, catalog, examples, cfg, themes, start, end, historical=historical)
         # Only secondary citation-context coverage may be partial in a successful build.
-        errors = [
-            msg for msg in coverage["warnings"] if not msg.startswith(("s2-graph:", "Semantic Scholar"))
-        ]
+        optional = ("s2-graph:", "Semantic Scholar")
+        if historical:
+            optional += ("openalex-graph: HTTP 401:", "openalex-graph: HTTP 429:")
+        errors = [msg for msg in coverage["warnings"] if not msg.startswith(optional)]
         if errors:
             raise Unavailable(", ".join(errors))
         return dict(
@@ -123,9 +132,11 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     rows, exemplars, coverage = primary["rows"], primary["exemplars"], primary["coverage"]
     current = work / "current"
     index = previous / "state/versions.json" if previous else current / "versions.json"
-    field_start = read(previous / "site/meta.json")["window"]["start"] if previous else start
+    previous_window = read(previous / "site/meta.json")["window"] if previous else {"start": start, "end": end}
+    field_start = min(start, previous_window["start"])
+    field_end = max(end, previous_window["end"])
     known = json.loads(index.read_bytes()) if index.is_file() else {}
-    known = {key: entry for key, entry in known.items() if entry[0] <= end}
+    known = {key: entry for key, entry in known.items() if entry[0] <= field_end}
     rows = list(restore_versions(rows, known))
     initial = candidates(rows, anchors, field_start, end)
     print(f"{len(initial)} distinct candidates before the core hop", flush=True)
@@ -133,7 +144,12 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     core = [p for p in initial if p["score"]["included"] and p["score"]["ring"] == 0]
 
     def expand():
-        neighbours, count = one_hop(client, core, start, end)
+        try:
+            neighbours, count = one_hop(client, core, start, end)
+        except Unavailable as exc:
+            if not historical or not str(exc).startswith(("HTTP 401: api.openalex.org", "HTTP 429: api.openalex.org")):
+                raise
+            return dict(rows=[], seeds=0, warning=f"openalex-core-hop: {exc}")
         if neighbours:
             neighbours += enrich_versions(client, neighbours, start, end)
         return dict(rows=neighbours, seeds=count)
@@ -151,7 +167,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
             w["sources"] = sorted(set(w["sources"]) | {"openalex-core-hop"})
     identities = remember_identities(known, papers, end)
     if previous:
-        papers = accumulate(read(previous / "state/records.json"), papers, identities, end)
+        papers = accumulate(read(previous / "state/records.json"), papers, identities, field_end)
         own_ids = {key for a in anchors for key in work_ids(a)}
         own_titles = {normalized(a["title"]) for a in anchors}
         papers = [p for p in papers if not own_ids.intersection(p["aliases"]) and normalized(p["title"]) not in own_titles]
@@ -171,6 +187,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         exemplar_title_only=[e["uid"] for e in exemplars if not e["abstract"]],
         thresholds=thresholds,
     )
+    report["warnings"] = coverage["warnings"] + ([hop["warning"]] if hop.get("warning") else [])
     snapshots = work / "snapshots"
     snapshots.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work) as staging:
@@ -187,8 +204,15 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
             if a.get("abstract_source", "").startswith("https://arxiv.org/abs/")
                or a.get("abstract_source") == "owner"
         })
+        research_path = previous / "state/research.json" if previous else None
+        research = read(research_path) if research_path and research_path.is_file() else {}
+        if historical or research.get("enabled"):
+            research.update(enabled=True, coauthors=sorted(p["id"] for p in catalog["people"].values() if p["id"]))
+            if historical:
+                research.setdefault("history", {})[start] = dict(end=end, rows=coverage["rows"], warnings=report["warnings"])
+            write_json(tmp / "research.json", research)
         build(tmp / "site", cfg, themes, anchors, materialize(papers, notes, cfg, thresholds),
-              field_start, end, primary["observed_at"], report, notes["briefs"].get(end))
+              field_start, field_end, primary["observed_at"], report, notes["briefs"].get(field_end), research, encoder.directory.parent if research.get("directions") else None)
         check = validate(tmp / "site", minimum)
         path = snapshots / (end + "-" + uuid4().hex[:12])
         os.rename(tmp, path)
@@ -196,5 +220,5 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         link.symlink_to(path.relative_to(work), target_is_directory=True)
         os.replace(link, current)
     return dict(
-        window=[field_start, end], candidates=len(papers), **check, site=str(path / "site"), coverage=report
+        window=[field_start, field_end], candidates=len(papers), **check, site=str(path / "site"), coverage=report
     )

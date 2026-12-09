@@ -158,6 +158,7 @@ def enrich(
     limits=None,
     runner=None,
     checkpoint=None,
+    assessment_ids=None,
 ):
     from .llm.sources import source_for, available_abstract
 
@@ -170,6 +171,8 @@ def enrich(
     counts = notes["calls"].setdefault(day, {}).setdefault(backend, {})
     settings = cfg["llm"]["backends"][backend]
     if not settings["enabled"] or counts.get("exhausted"):
+        if assessment_ids is not None:
+            return notes
         rebuild(root, store, notes)
         return
     cap = settings["daily_calls"]
@@ -284,7 +287,12 @@ def enrich(
             persist()
         return value, actual
 
-    selected = [p for p in papers if p["score"]["included"] and (not core_only or p["score"]["ring"] == 0)]
+    if assessment_ids is None:
+        selected = [
+            p for p in papers if p["score"]["included"] and (not core_only or p["score"]["ring"] == 0)
+        ]
+    else:
+        selected = [p for p in papers if p["id"] in assessment_ids]
     selected.sort(
         key=lambda p: (
             p["score"]["ring"],
@@ -369,6 +377,8 @@ def enrich(
 
     process_group([p for p in selected if p["score"]["ring"] == 0])
     process_group([p for p in selected if p["score"]["ring"] != 0])
+    if assessment_ids is not None:
+        return notes
     end = meta["window"]["end"]
     fresh = [p for p in selected if p["new"] and notes["papers"][p["id"]].get("card")][:8]
     if fresh and end not in notes["briefs"]:
@@ -399,6 +409,8 @@ def rebuild(root, store, notes):
     themes = {t["id"]: t for t in lens["themes"]}
     anchors = lens["anchors"]
     end = meta["window"]["end"]
+    research_path = store / "state/research.json"
+    research = read(research_path) if research_path.is_file() else None
     with TemporaryDirectory(dir=store) as tmp:
         dest = Path(tmp) / "site"
         build(
@@ -412,6 +424,8 @@ def rebuild(root, store, notes):
             meta["updated_at"],
             meta["collection"],
             notes["briefs"].get(end),
+            research,
+            store / "state/embeddings",
         )
         validate(dest, 1)
         # This is an isolated staging checkout. Only a validated git tree is published.

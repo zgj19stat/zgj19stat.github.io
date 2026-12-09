@@ -46,7 +46,7 @@ def corroborate_versions(rows):
     return bridges
 
 
-def enrich_versions(client, rows, start, end):
+def enrich_versions(client, rows, start, end, *, known_submissions=False):
     in_window = [r for r in rows if r.get("date") and start <= r["date"] <= end]
     dois = {a[4:] for r in in_window for v in r["aliases"] if (a := alias(v)) and a.startswith("doi:")}
     added = []
@@ -59,6 +59,10 @@ def enrich_versions(client, rows, start, end):
         for v in r["aliases"]
         if (a := alias(v)) and arxiv_month(a) and arxiv_month(a) >= start[:7]
     }
+    if known_submissions:
+        # The historical Atom harvest already supplied these IDs and first-submission dates.
+        arxids -= {uid[6:] for r in rows if r.get("arxiv_abstract") and r.get("date")
+                   for v in r["aliases"] if (uid := alias(v)) and uid.startswith("arxiv:")}
     added.extend(preprints(client, arxids))
     added.extend(corroborate_versions(rows + added))
     return added

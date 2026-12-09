@@ -31,6 +31,17 @@ def run():
     daily.add_argument("--output", type=Path, required=True)
     daily.add_argument("--until", type=date.fromisoformat)
     daily.set_defaults(min_points=1)
+    backfill = sub.add_parser("backfill", help="prepend a contiguous historical slice to a staging snapshot")
+    backfill.add_argument("--previous", type=Path, required=True)
+    backfill.add_argument("--output", type=Path, required=True)
+    backfill.add_argument("--from", dest="since", type=date.fromisoformat)
+    backfill.set_defaults(min_points=1, until=None)
+    directions = sub.add_parser("directions", help="refresh research directions in a staging snapshot")
+    directions.add_argument("--data", type=Path, required=True)
+    directions.add_argument("--force", action="store_true")
+    audit = sub.add_parser("audit", help="estimate recall from a seven-day sample of excluded records")
+    audit.add_argument("--data", type=Path, required=True)
+    audit.add_argument("--until", type=date.fromisoformat)
     validation = sub.add_parser("validate-site")
     validation.add_argument("site", type=Path)
     validation.add_argument("--min-points", type=int, default=0)
@@ -42,13 +53,23 @@ def run():
     root = args.root.resolve()
     if not (root / "lens.yaml").exists():
         root = root / "hyperlens"
+    if args.command == "directions":
+        from .directions import refresh
+        cfg = yaml.safe_load((root / "lens.yaml").read_bytes())
+        refresh(root, args.data, cfg, force=args.force)
+        return
+    if args.command == "audit":
+        from .audit import refresh
+        cfg = yaml.safe_load((root / "lens.yaml").read_bytes())
+        refresh(root, args.data, cfg, until=args.until)
+        return
     state = args.state or root / ".state"
     cfg, themes, anchors = load_catalog(root)
     out = getattr(args, "output", None) or root / "exemplars.yaml"
     if args.command == "exemplars" and out.exists():
         parser.error(f"{out} already exists; use --output with a new filename")
     client = Client(state / "http", cfg["sources"]["contact_email"], args.offline)
-    if args.command == "daily":
+    if args.command in ("daily", "backfill"):
         from .daily import restore_vectors
         restore_vectors(args.previous, state / "embeddings")
     encoder = Encoder(state / "embeddings", cfg["embedding"]["model"], offline=args.offline)
@@ -63,10 +84,10 @@ def run():
     for a in anchors:
         print(f'{a["key"]}: {a["status"]}, abstract={a["abstract_source"]}')
     print(f"{len(anchors)} resolved anchors; {len(themes)} themes; {len(people)} co-authors; {len(journals)} journals")
-    if args.command in ("window", "daily"):
+    if args.command in ("window", "daily", "backfill"):
         from .window import bootstrap
         result = bootstrap(args, root, state, cfg, themes, catalog, client, encoder)
-        if args.command == "daily":
+        if args.command in ("daily", "backfill"):
             from .daily import export
             export(Path(result["site"]).parent, state / "embeddings", args.output)
         print(json.dumps(result, indent=2))

@@ -50,8 +50,12 @@ export function rows(columns, themes) {
   });
 }
 
-export function matches(p, selected, month) {
-  return (p.time ?? p.month) <= month && selected.every((bit) => (p.mask & (1 << bit)) !== 0);
+export function matches(p, selected, month, maxRing = 2) {
+  return (
+    (p.time ?? p.month) <= month &&
+    (p.ring ?? 0) <= maxRing &&
+    selected.every((bit) => (p.mask & (1 << bit)) !== 0)
+  );
 }
 
 export function safeUrl(value) {

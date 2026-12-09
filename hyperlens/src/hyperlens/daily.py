@@ -64,7 +64,7 @@ def export(snapshot, vectors, output):
     state = output / "state"
     write_json(state / "records.json", records)
     shutil.copyfile(snapshot / "versions.json", state / "versions.json")
-    for name in ("enrichment.json", "anchor-abstracts.json"):
+    for name in ("enrichment.json", "anchor-abstracts.json", "research.json"):
         if (snapshot / name).is_file():
             shutil.copyfile(snapshot / name, state / name)
     for ref in sorted({p["embedding"] for p in records}):

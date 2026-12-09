@@ -38,6 +38,8 @@ test("Theme rank controls colour, while all memberships control intersections", 
   assert.deepEqual([p.first, p.second], [2, 0]);
   assert.deepEqual([rows(columns, themes)[0].first, rows(columns, themes)[0].second], [0, 1]);
   assert.ok(matches(p, [0, 1], 47));
+  assert.ok(matches(p, [0, 1], 47, 1));
+  assert.ok(!matches(p, [0, 1], 47, 0));
   assert.ok(!matches(p, [0, 3], 47));
   assert.ok(!matches(p, [], 46));
 });

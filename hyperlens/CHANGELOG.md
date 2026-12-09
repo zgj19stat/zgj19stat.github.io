@@ -40,3 +40,11 @@ core papers with Codex using full text. Collection, per-paper judgements, guides
 and the two subscription workers have distinct counts and responsibilities.
 Playback follows the dates present in the snapshot. Historical backfill, fronts,
 reading lists and week-long operations validation belong to M5 and M6.
+
+## M5 · In development
+
+Hide zero-count statistics and replace fog with a relevance filter. Make the
+bilingual Research map and timeline usable on touchscreens. Add historical
+snapshot backfill, research directions, People and Fronts, and a weekly sampled
+recall estimate. The initial local preview uses the existing research data and
+a short historical slice. The owner ended the plan at M5.

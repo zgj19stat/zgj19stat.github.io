@@ -93,7 +93,7 @@ def merge(rows):
         work = dict(versions[0])
         # A repository ID survives transition to a journal version.
         uid = next((k for k in ids if k.startswith("arxiv:")), ids[0])
-        releases = [r["date"] for r in versions if r["source"] == "arxiv-version" and r.get("date")]
+        releases = [r["date"] for r in versions if r["source"] in ("arxiv-version", "arxiv-submission") and r.get("date")]
         dates = [r["date"] for r in versions if r.get("date") and (not releases or r["published"])]
         dates.extend(releases)
         dates.extend(r["known_first"] for r in versions if r.get("known_first"))
