@@ -22,7 +22,7 @@ class Page(HTMLParser):
 
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "_site")
-pairs = [("", "cn"), ("talks", "cn/talks"), ("publications", "cn/publications")]
+pairs = [("", "cn"), ("talks", "cn/talks"), ("publications", "cn/publications"), ("hyperlens", "cn/hyperlens")]
 for en_path, zh_path in pairs:
     en = Page(root / en_path / "index.html")
     zh = Page(root / zh_path / "index.html")
@@ -75,8 +75,15 @@ for key in ("data-work-id", "data-hyperedge-shape", "data-timeline-stem"):
     assert en.attrs(key) == zh.attrs(key), f"map geometry/metadata differs: {key}"
 entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>', p.html, re.S)
 assert len(entries(en)) == 15 and entries(en) == entries(zh)
+for path, lang in (("hyperlens", "en"), ("cn/hyperlens", "zh")):
+    page = Page(root / path / "index.html")
+    widget, = page.attrs("data-src")
+    assert widget["id"] == "hyperlens" and widget["data-lang"] == lang
+    assert widget["data-src"] == "/hyperlens/data/"
+    assert (root / "assets/hyperlens/hyperlens.js").is_file()
+
 for name in ("CV.pdf", "CV_Chinese.pdf"):
     assert (root / "files" / name).read_bytes().startswith(b"%PDF-")
 assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "fad88a17a482f2bae043b30750e402ef4aba48c21b1c96a971042688bd9b5f9b", "English CV changed"
 assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "0c5a9114636e8add331c1112bf6b248ac48baff570c5a9847117984b94b1bf14", "Chinese CV changed"
-print("PASS: six bilingual pages, navigation, shared records, map geometry, and PDF links")
+print("PASS: eight bilingual pages, navigation, shared records, map geometry, and PDF links")

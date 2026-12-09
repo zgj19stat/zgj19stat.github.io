@@ -15,3 +15,11 @@ deterministic map geometry and Section 7 data bundle. The initial window covers
 2–8 December 2026 UTC. It uses the official arXiv OAI endpoint and records
 coverage by source. The local build retains rejected candidates for later audit,
 checks all paper shards and only switches to a snapshot after validation.
+
+## M2 · 2026-12-09
+
+Added the paired Hyperlens pages with a zoomable lens, theme intersections, a
+monthly scrubber, Today and Work panels, paper details and BibTeX export. Both
+languages use the same real snapshot. Small screens use the lists. The compact
+point index now carries the two highest-ranked theme indices for colour. Paper
+details are fetched by shard when opened or displayed in a list.

@@ -187,10 +187,23 @@ def test_gate_bypass_and_position_stability():
     assert math.hypot(*before) > cfg["geometry"]["lens_radius"]
 
 
-def test_site_schema_privacy_and_detects_corrupt_shard(tmp_path):
+def test_site_schema_privacy_and_detects_corrupt_shard(tmp_path, monkeypatch):
     cfg, themes, anchors, papers, _ = fixture()
     build(tmp_path, cfg, themes, anchors, papers, "2026-12-02", "2026-12-08", "2026-12-09T04:00:00Z", {})
     assert validate(tmp_path, 2)["points"] == 2
+    monkeypatch.chdir(tmp_path.parent)
+    assert validate(Path(tmp_path.name), 2)["points"] == 2
+    points_path = tmp_path / "points.json"
+    points = json.loads(points_path.read_text())
+    first, second = points.pop("theme1"), points.pop("theme2")
+    points_path.write_text(json.dumps(points))
+    assert validate(tmp_path, 2)["points"] == 2  # An original M1 bundle.
+    points.update(theme1=[-1] * len(first), theme2=second)
+    points_path.write_text(json.dumps(points))
+    with pytest.raises(ValueError, match="ranked themes"):
+        validate(tmp_path)
+    points["theme1"] = first
+    points_path.write_text(json.dumps(points))
     key = "doi:10.1/linked"
     path = tmp_path / "papers" / (shard(key) + ".json")
     detail = json.loads(path.read_text())

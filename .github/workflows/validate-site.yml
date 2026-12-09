@@ -57,6 +57,8 @@ jobs:
           node --check assets/js/academic-path.js
           node --check assets/js/visitor-counter.js
           node --check assets/js/bilingual.js
+          for module in assets/hyperlens/*.js; do node --input-type=module --check < "$module"; done
+          node --test hyperlens/tests/interface.test.mjs
 
       - name: Test visitor counter Worker
         run: node --test cloudflare/visitor-counter/test/worker.test.mjs

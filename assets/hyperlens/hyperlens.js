@@ -1,0 +1,200 @@
+import { copy, monthLabel, dateLabel } from "./i18n.js";
+import { snapshot, rows, matches } from "./data.js";
+import { field } from "./map.js";
+import { sidePanel, details } from "./panel.js";
+import { el, prose, button } from "./ui.js";
+import { typeset, watchType } from "./typeset.js";
+
+const root = document.getElementById("hyperlens"),
+  app = root.querySelector("[data-app]");
+const lang = root.dataset.lang,
+  L = copy[lang],
+  store = snapshot(root.dataset.src);
+watchType(root);
+async function start() {
+  app.setAttribute("aria-busy", "true");
+  app.replaceChildren(prose("p", "", L.loading));
+  try {
+    const [meta, lens, columns, today] = await Promise.all(
+      ["meta", "lens", "points", "today"].map((k) => store.get(k + ".json")),
+    );
+    const points = rows(columns, lens.themes);
+    mount({ meta, lens, points, today, byId: new Map(points.map((p) => [p.id, p])) });
+  } catch {
+    app.replaceChildren(prose("p", "", L.failed), button(L.retry, start));
+  } finally {
+    app.setAttribute("aria-busy", "false");
+  }
+}
+
+function mount(model) {
+  const { meta, lens, points } = model;
+  const date = new Date(),
+    latest = points.reduce(
+      (last, p) => Math.max(last, p.month),
+      (date.getUTCFullYear() - 2023) * 12 + date.getUTCMonth(),
+    );
+  const state = { selected: [], month: latest, latest, tab: "today", work: null, fog: true };
+  const intro = root.querySelector("[data-intro]");
+  intro.dataset.type = "";
+  intro.textContent = L.intro(lens.anchors.length);
+  const chips = el("div", "hl-chips"),
+    toolbar = el("div", "hl-toolbar"),
+    grid = el("div", "hl-grid");
+  chips.setAttribute("role", "group");
+  chips.setAttribute("aria-label", L.themeFilter);
+  const mapColumn = el("div", "hl-map-column"),
+    view = el("div", "hl-map"),
+    sidebar = el("section", "hl-side");
+  const tabs = el("div", "hl-tabs"),
+    panel = el("div", "hl-panel"),
+    dialog = el("dialog", "hl-dialog");
+  tabs.setAttribute("role", "group");
+  tabs.setAttribute("aria-label", L.panel);
+  panel.tabIndex = 0;
+  panel.setAttribute("aria-label", L.panel);
+  panel.setAttribute("role", "region");
+  sidebar.append(tabs, panel);
+  mapColumn.append(view);
+  grid.append(mapColumn, sidebar);
+  const status = prose("div", "hl-status", "");
+  status.setAttribute("role", "status");
+  const controls = el("div", "hl-controls"),
+    time = el("input"),
+    month = el("output", "hl-month");
+  time.type = "range";
+  time.id = "hl-month";
+  time.min = 0;
+  time.max = latest;
+  time.value = latest;
+  time.setAttribute("aria-label", L.time);
+  month.htmlFor = time.id;
+  let timer;
+  const play = button(
+    L.play,
+    () => {
+      if (timer) {
+        stop();
+        return;
+      }
+      if (state.month >= latest) setMonth(0);
+      play.textContent = L.pause;
+      play.setAttribute("aria-pressed", "true");
+      timer = setInterval(() => {
+        setMonth(state.month + 1);
+        if (state.month >= latest) stop();
+      }, 650);
+    },
+    "hl-play",
+  );
+  function stop() {
+    clearInterval(timer);
+    timer = null;
+    play.textContent = L.play;
+    play.setAttribute("aria-pressed", "false");
+  }
+  time.oninput = () => {
+    stop();
+    setMonth(Number(time.value));
+  };
+  controls.append(play, time, month);
+  const foot = el("footer", "hl-foot");
+  const update = prose(
+    "p",
+    "",
+    [
+      L.updated(dateLabel(meta.updated_at, L)),
+      L.count(meta.counts.field),
+      L.judged(meta.counts.judged, meta.counts.field),
+    ].join(" · "),
+  );
+  const info = el("details"),
+    summary = el("summary", "", L.about);
+  info.append(
+    summary,
+    prose("p", "", L.aboutText),
+    prose("p", "", L.window(dateLabel(meta.window.start, L), dateLabel(meta.window.end, L))),
+  );
+  if (Number.isFinite(meta.audit?.recall))
+    info.append(prose("p", "", L.recall(Math.round(meta.audit.recall * 100))));
+  info.ontoggle = () => typeset(info);
+  foot.append(update, info);
+  toolbar.append(status, controls);
+  app.replaceChildren(chips, toolbar, grid, foot, dialog);
+  const open = details(dialog, store, model, L, lang);
+  const renderPanel = sidePanel(panel, store, model, state, L, lang, selectWork, open);
+  const map = field(view, model, state, L, store, selectWork, open);
+  const mapTools = el("div", "hl-map-tools"),
+    hint = el("span", "hl-hint", L.hint);
+  const fog = button(L.fog, () => {
+    state.fog = !state.fog;
+    fog.setAttribute("aria-pressed", String(state.fog));
+    map.refresh();
+  });
+  fog.setAttribute("aria-pressed", "true");
+  mapTools.append(hint, fog, button(L.reset, map.reset));
+  view.append(mapTools);
+  const chipButtons = lens.themes.map((theme, i) => {
+    const b = button(
+      theme.name,
+      () => {
+        if (state.selected.includes(i)) state.selected = state.selected.filter((v) => v !== i);
+        else state.selected = [...state.selected.slice(-1), i];
+        state.work = null;
+        refresh();
+      },
+      "hl-chip",
+    );
+    b.title = lang === "zh" ? theme.scope_zh : theme.scope;
+    b.style.setProperty("--chip", theme.color);
+    b.dataset.theme = theme.id;
+    chips.append(b);
+    return b;
+  });
+  const tabButtons = Object.entries(L.tabs).map(([key, label]) => {
+    const b = button(label, () => {
+      state.tab = key;
+      if (key === "today") state.work = null;
+      refresh();
+    });
+    b.dataset.tab = key;
+    tabs.append(b);
+    return b;
+  });
+  function setMonth(value) {
+    state.month = Math.max(0, Math.min(latest, value));
+    time.value = state.month;
+    refresh();
+  }
+  function selectWork(key) {
+    stop();
+    state.work = key;
+    state.tab = "work";
+    refresh();
+    panel.focus({ preventScroll: true });
+  }
+  function refresh() {
+    chipButtons.forEach((b, i) =>
+      b.setAttribute("aria-pressed", String(state.selected.includes(i))),
+    );
+    tabButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tab === state.tab)));
+    const chosen = state.selected.map((i) => lens.themes[i].name);
+    const mode =
+      chosen.length === 2
+        ? L.intersection + " · " + chosen.join(" ∩ ")
+        : chosen.length === 1
+          ? L.lensOne(chosen[0])
+          : L.whole;
+    status.textContent =
+      mode + " · " + L.count(points.filter((p) => matches(p, state.selected, state.month)).length);
+    month.value = monthLabel(state.month, L);
+    time.setAttribute("aria-valuetext", month.value);
+    map.refresh();
+    renderPanel();
+    typeset(toolbar);
+  }
+  stop();
+  refresh();
+  typeset(root);
+}
+start();
