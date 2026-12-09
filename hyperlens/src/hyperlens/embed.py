@@ -1,6 +1,7 @@
 """SPECTER encodes each title [SEP] abstract locally in one pinned space."""
 import hashlib
 import os
+import re
 
 import numpy as np
 from .transport import save
@@ -18,6 +19,23 @@ class Encoder:
         self.offline = offline
 
     def encode(self, records):
+        if any("abstract" not in r for r in records):
+            # Archived candidates carry the exact vector used before their source text was discarded.
+            fresh = [r for r in records if "abstract" in r]
+            encoded = iter(self.encode(fresh)) if fresh else iter(())
+            vectors = []
+            for record in records:
+                if "abstract" in record:
+                    vectors.append(next(encoded))
+                    continue
+                ref = record["embedding"]
+                if not re.fullmatch(REVISION + r"/[0-9a-f]{64}\.f16", ref):
+                    raise ValueError("Unknown archived embedding")
+                v = np.fromfile(self.directory.parent / ref, dtype="<f2").astype("float32")
+                if v.shape != (768,) or not abs(np.linalg.norm(v) - 1) < .002:
+                    raise ValueError("Invalid archived SPECTER vector")
+                vectors.append(v)
+            return np.asarray(vectors)
         vectors, missing = {}, {}
         for r in records:
             text = (r["title"] + " [SEP] " + r["abstract"]).strip()

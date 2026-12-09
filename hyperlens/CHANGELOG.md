@@ -23,3 +23,11 @@ monthly scrubber, Today and Work panels, paper details and BibTeX export. Both
 languages use the same real snapshot. Small screens use the lists. The compact
 point index now carries the two highest-ranked theme indices for colour. Paper
 details are fetched by shard when opened or displayed in a list.
+
+## M3 · 2026-12-09
+
+Connected the bilingual navigation and research-map links to the matching theme or
+work. The daily workflow resumes from the public data branch, keeps historical
+papers and identity links, and replaces its single root commit after validation.
+The Pages build adds the data snapshot to the Jekyll output. Deployment follows
+the publishing source selected by the owner.

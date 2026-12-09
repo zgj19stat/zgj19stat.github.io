@@ -111,3 +111,35 @@ node --test hyperlens/tests/interface.test.mjs
 The audit exercises both languages at 1360, 1024 and 390 CSS pixels, including
 all anchor dossiers, keyboard focus, sampled paper tooltips, paper modals,
 BibTeX downloads, theme intersections, zoom, playback and line endings.
+
+## M3 · Daily updates and Pages
+
+`Hyperlens daily` runs at 02:17 UTC on master. It reads the last successful
+harvest end date, overlaps the final two dates to pick up late indexing, and
+extends through yesterday UTC. A missed day is included in the next harvest.
+The public data branch keeps the full field, rejected candidates for later audit,
+stable IDs and SPECTER vectors. Only arXiv abstracts are included. Raw API
+responses, publisher abstracts, credentials and model weights stay off the branch.
+
+To bootstrap an empty data branch from a validated M1 snapshot, run
+`python -m hyperlens.daily .state/m1/current .state/embeddings /tmp/initial-field`
+from this directory, then put its `state/` and `site/` on the parentless
+`hyperlens-data` branch. Subsequent runs use
+`python -m hyperlens daily --previous /path/to/data-checkout --output /tmp/next-field`
+with a new output directory. The workflow publishes with a lease on the revision
+it read. On Mondays it creates an ISO-week release from the exact data commit.
+
+`Hyperlens Pages` builds on master updates, successful daily/enrichment runs,
+`repository_dispatch` type `hyperlens-updated`, or manual dispatch on master.
+It runs the existing Pages Jekyll action and copies just `site/` from the data
+branch into the resulting `_site/hyperlens/data/`. The published artifact
+serves both languages' requests from this same directory. In branch publishing
+mode the two Hyperlens pages read the public data branch directly.
+
+For the initial handover, compare the uploaded `github-pages` artifact with the
+live HTML at the same master revision on all six existing routes. After reviewing
+the comparison (reproducible with `python hyperlens/scripts/compare-pages.py artifact.tar <master-SHA>`), the owner selects **Settings → Pages → Source → GitHub Actions**.
+Then run **Hyperlens Pages → Run workflow** on master. The deploy job reads the
+actual Pages mode on each build and runs only in Actions mode. To roll back,
+select **Deploy from a branch → master → /(root)**. Two successive scheduled
+harvests with successful live deployments complete the M3 acceptance check.

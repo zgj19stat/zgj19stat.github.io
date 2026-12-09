@@ -5,6 +5,7 @@ from pathlib import Path
 import hashlib
 import re
 import sys
+from urllib.parse import urlsplit, unquote_plus
 
 
 class Page(HTMLParser):
@@ -35,6 +36,9 @@ for en_path, zh_path in pairs:
         assert not re.search(r"\{[{%]", page.html), "unrendered Liquid"
         ids = [a["id"] for a in page.attrs("id")]
         assert len(ids) == len(set(ids)), "duplicate HTML IDs"
+        lens_nav = [a for t,a in page.tags if t == "a" and a.get("href", "").endswith("/hyperlens/") and "data-language-switch" not in a]
+        assert len(lens_nav) == 1 and (lens_nav[0].get("aria-current") == "page") == (en_path == "hyperlens")
+        assert lens_nav[0]["href"].endswith("/cn/hyperlens/" if lang == "zh-CN" else "/hyperlens/")
         cv = "CV_Chinese.pdf" if lang == "zh-CN" else "CV.pdf"
         assert any(a.get("href", "").endswith("/files/" + cv) for t, a in page.tags if t == "a")
 
@@ -74,7 +78,15 @@ en, zh = [Page(root / p / "index.html") for p in ("publications", "cn/publicatio
 for key in ("data-work-id", "data-hyperedge-shape", "data-timeline-stem"):
     assert en.attrs(key) == zh.attrs(key), f"map geometry/metadata differs: {key}"
 entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>', p.html, re.S)
-assert len(entries(en)) == 15 and entries(en) == entries(zh)
+bare = lambda entry: re.sub(r'<br\s*/?><small><a class="hyperlens-work-link"[^>]+>[^<]+</a></small>', '', entry)
+assert len(entries(en)) == 15 and list(map(bare, entries(en))) == list(map(bare, entries(zh)))
+for page, prefix in [(en, "/hyperlens/"), (zh, "/cn/hyperlens/")]:
+    themes = {a["data-lens-theme"]:a["href"] for a in page.attrs("data-lens-theme")}
+    assert len(themes) == 6 and all(u.startswith(prefix + "#theme=") for u in themes.values())
+    assert {u.split("=")[-1] for u in themes.values()} == {"mas","lsm","hub","generalization","transfer","multisource"}
+    anchors = [unquote_plus(urlsplit(a["href"]).fragment[7:]) for t,a in page.tags
+               if a.get("class") == "hyperlens-work-link" and a["href"].startswith(prefix+"#anchor=")]
+    assert len(set(anchors)) == 15 and "Distributed Hub" in anchors
 for path, lang in (("hyperlens", "en"), ("cn/hyperlens", "zh")):
     page = Page(root / path / "index.html")
     widget, = page.attrs("data-src")

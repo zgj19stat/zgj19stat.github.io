@@ -11,10 +11,12 @@ from uuid import uuid4
 
 import yaml
 
+from .daily import accumulate, harvest_start, read
 from .build import build, validate, write_json
 from .collect.versions import enrich_versions
+from .catalog import normalized
 from .collect.identity import alias
-from .collect.window import candidates, collect, one_hop
+from .collect.window import candidates, collect, one_hop, work_ids
 from .score import score
 from .transport import Unavailable, save
 
@@ -66,7 +68,9 @@ def remember_identities(known, papers, end):
 
 def bootstrap(args, root, state, cfg, themes, catalog, client, encoder):
     end = args.until or (datetime.now(timezone.utc).date() - timedelta(days=1))
-    start = end - timedelta(days=6)
+    previous = getattr(args, "previous", None)
+    history = read(previous / "site/meta.json")["window"] if previous else None
+    start = harvest_start(history, end) if history else end - timedelta(days=6)
     if start < cfg["sources"]["since"] or end >= datetime.now(timezone.utc).date():
         raise ValueError("Choose seven complete UTC days within the configured coverage")
     work = state / "m1"
@@ -84,13 +88,16 @@ def bootstrap(args, root, state, cfg, themes, catalog, client, encoder):
             start.isoformat(),
             end.isoformat(),
             args.min_points,
+            previous=previous,
         )
 
 
-def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, minimum):
+def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, minimum, previous=None):
     anchors = catalog["anchors"]
     examples = yaml.safe_load((root / cfg["exemplars"]["file"]).read_bytes())
     digest = hashlib.sha256(b"verified-arxiv-v1")
+    if previous:
+        digest.update(start.encode())
     for path in (root / "lens.yaml", root / "exemplars.yaml", root.parent / "_data/publications.yml"):
         digest.update(path.read_bytes())
     for a in anchors:
@@ -115,11 +122,12 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     primary = captured(record / "primary.json", client.offline, fetch)
     rows, exemplars, coverage = primary["rows"], primary["exemplars"], primary["coverage"]
     current = work / "current"
-    index = current / "versions.json"
+    index = previous / "state/versions.json" if previous else current / "versions.json"
+    field_start = read(previous / "site/meta.json")["window"]["start"] if previous else start
     known = json.loads(index.read_bytes()) if index.is_file() else {}
     known = {key: entry for key, entry in known.items() if entry[0] <= end}
     rows = list(restore_versions(rows, known))
-    initial = candidates(rows, anchors, start, end)
+    initial = candidates(rows, anchors, field_start, end)
     print(f"{len(initial)} distinct candidates before the core hop", flush=True)
     attach_scores(initial, anchors, exemplars, themes, encoder, cfg)
     core = [p for p in initial if p["score"]["included"] and p["score"]["ring"] == 0]
@@ -133,7 +141,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     core_hash = hashlib.sha256(json.dumps([p["aliases"] for p in core]).encode()).hexdigest()[:16]
     hop = captured(record / ("hop-" + core_hash + ".json"), client.offline, expand)
     all_aliases = {k for w in initial for k in w["aliases"]}
-    pool = candidates(rows + list(restore_versions(hop["rows"], known)), anchors, start, end)
+    pool = candidates(rows + list(restore_versions(hop["rows"], known)), anchors, field_start, end)
     fresh = [w for w in pool if not all_aliases.intersection(w["aliases"])]
     # Cap new identities, never trim an identity bridge back to a primary record.
     keep = {w["id"] for w in fresh[:200]}
@@ -141,10 +149,21 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     for w in papers:
         if w["id"] in keep:
             w["sources"] = sorted(set(w["sources"]) | {"openalex-core-hop"})
+    identities = remember_identities(known, papers, end)
+    if previous:
+        papers = accumulate(read(previous / "state/records.json"), papers, identities, end)
+        own_ids = {key for a in anchors for key in work_ids(a)}
+        own_titles = {normalized(a["title"]) for a in anchors}
+        papers = [p for p in papers if not own_ids.intersection(p["aliases"]) and normalized(p["title"]) not in own_titles]
+        current_keys = {a["key"] for a in anchors}
+        for p in papers:
+            for role in ("cites_anchors", "cited_by_anchors"):
+                p[role] = sorted(current_keys.intersection(p[role]))
     thresholds = attach_scores(papers, anchors, exemplars, themes, encoder, cfg)
     report = dict(
         **coverage,
         initial_candidates=len(initial),
+        harvest_window={"start": start, "end": end},
         core_seeds=len(core),
         core_seeds_indexed=hop["seeds"],
         hop_found=len(fresh),
@@ -152,7 +171,6 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         exemplar_title_only=[e["uid"] for e in exemplars if not e["abstract"]],
         thresholds=thresholds,
     )
-    identities = remember_identities(known, papers, end)
     snapshots = work / "snapshots"
     snapshots.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work) as staging:
@@ -160,7 +178,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         tmp.mkdir()
         write_json(tmp / "versions.json", identities)
         write_json(tmp / "candidates.json", papers)
-        build(tmp / "site", cfg, themes, anchors, papers, start, end, primary["observed_at"], report)
+        build(tmp / "site", cfg, themes, anchors, papers, field_start, end, primary["observed_at"], report)
         check = validate(tmp / "site", minimum)
         path = snapshots / (end + "-" + uuid4().hex[:12])
         os.rename(tmp, path)
@@ -168,5 +186,5 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         link.symlink_to(path.relative_to(work), target_is_directory=True)
         os.replace(link, current)
     return dict(
-        window=[start, end], candidates=len(papers), **check, site=str(path / "site"), coverage=report
+        window=[field_start, end], candidates=len(papers), **check, site=str(path / "site"), coverage=report
     )

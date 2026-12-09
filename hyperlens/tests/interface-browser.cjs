@@ -43,7 +43,7 @@ async function audit(page, state) {
         const errors = [];
         page.on("pageerror", (e) => errors.push(e.message));
         page.on("console", (m) => {
-          if (m.type() === "error") errors.push(m.text());
+          if (m.type() === "error") errors.push(m.text() + " " + m.location().url);
         });
         page.setDefaultTimeout(8000);
         const url = base + (lang === "en" ? "" : "/cn") + "/hyperlens/";
@@ -156,7 +156,32 @@ async function audit(page, state) {
           await page.locator("#hyperlens").getAttribute("data-lang"),
           lang === "en" ? "zh" : "en",
         );
-        assert.deepEqual(errors, [], lang + width + " browser errors");
+        const researchURL = base + (lang === "en" ? "" : "/cn") + "/publications/";
+        await page.goto(researchURL);
+        const themeLabel = page.locator('[data-hyperedge-label="agent"]');
+        if (await themeLabel.isVisible()) {
+          await themeLabel.focus();
+          await page.locator('[data-research-map-panel] [data-lens-theme="agent"]').click();
+          await settled(page);
+          assert.equal(
+            await page.locator('[data-theme="mas"]').getAttribute("aria-pressed"),
+            "true",
+          );
+          await page.goBack();
+        }
+        await page.locator('.hyperlens-work-link[href*="Distributed"]').click();
+        await settled(page);
+        assert.equal(
+          await page.locator(".hl-panel-title").innerText(),
+          "Distributed Hub Detection in Heterogeneous Graphical Models",
+        );
+        await page.locator("[data-language-switch]").click();
+        await settled(page);
+        assert.equal(
+          await page.locator(".hl-panel-title").innerText(),
+          "Distributed Hub Detection in Heterogeneous Graphical Models",
+        );
+        assert.equal(errors.length, 0, lang + width + " browser errors " + JSON.stringify(errors));
         console.log(lang, width, "passed");
         await ctx.close();
       }

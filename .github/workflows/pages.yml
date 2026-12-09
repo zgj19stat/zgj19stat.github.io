@@ -1,0 +1,91 @@
+name: Hyperlens Pages
+
+on:
+  push:
+    branches: [master]
+  workflow_run:
+    workflows: [Hyperlens daily, Hyperlens enrich]
+    types: [completed]
+    branches: [master]
+  repository_dispatch:
+    types: [hyperlens-updated]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hyperlens-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/master' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      pages_source: ${{ steps.source.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: hyperlens-data
+          path: data
+          persist-credentials: false
+      - name: Inspect publishing source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type)
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          printf 'Source commit: %s\nData snapshot: %s\nPages mode: %s\n' "$(git -C source rev-parse HEAD)" "$(git -C data rev-parse HEAD)" "$mode" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/configure-pages@v5
+      - name: Select same-origin data for the custom build
+        run: |
+          echo 'same_origin: true' > source/_data/hyperlens_delivery.yml
+      - uses: actions/jekyll-build-pages@v1
+        with:
+          source: ./source
+          destination: ./_site
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Assemble and validate the Pages artifact
+        env:
+          PYTHONPATH: source/hyperlens/src
+        run: |
+          python -m pip install 'numpy>=1.24,<3' 'PyYAML>=6,<7' 'requests>=2.31,<3'
+          python -m hyperlens validate-site data/site --min-points 1
+          mkdir -p _site/hyperlens/data
+          cp -R data/site/. _site/hyperlens/data/
+          python source/scripts/validate-scholar-map.py _site/publications/index.html
+          python source/scripts/validate-site-features.py _site
+          python source/scripts/validate-bilingual.py _site
+          python -m hyperlens validate-site _site/hyperlens/data --min-points 1
+          test ! -e _site/state
+          test ! -e _site/hyperlens/state
+          if grep -q 'data-branch-src=' _site/{,cn/}hyperlens/index.html; then exit 1; fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+  deploy:
+    needs: build
+    # During the comparison the actual Pages source is "legacy". Only the owner changes it.
+    if: needs.build.outputs.pages_source == 'workflow'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - name: Deploy reviewed source and validated snapshot
+        id: publish
+        uses: actions/deploy-pages@v4
