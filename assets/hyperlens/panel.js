@@ -146,9 +146,10 @@ export function details(dialog, store, model, L, lang) {
 
 export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
   let serial = 0;
+  let showNew = false;
   const { lens, points, today, byId } = model;
   const batch = 5;
-  async function paperList(parent, ids, initial, version, citedWork = null) {
+  async function paperList(parent, ids, initial, version, { citedWork, showDateAndGuide } = {}) {
     let index = 0;
     const list = el("div", "hl-paper-list");
     parent.append(list);
@@ -160,7 +161,13 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         const b = button("", () => open(p.id), "hl-paper");
         b.dataset.paper = p.id;
         const pt = byId.get(p.id);
-        const meta = [p.venue, L.rings[pt.ring], L.relation[p.judgement?.relation]].filter(Boolean);
+        const meta = [
+          p.venue,
+          showDateAndGuide && dateLabel(p.date, L),
+          L.rings[pt.ring],
+          L.relation[p.judgement?.relation],
+          showDateAndGuide && p.card && L.guideTitle,
+        ].filter(Boolean);
         b.append(
           prose("span", "hl-paper-title", p.title),
           prose("span", "hl-meta", meta.join(" · ")),
@@ -208,6 +215,11 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
     );
     parent.append(msg);
   }
+  function setNewView(value) {
+    showNew = value;
+    render();
+    panel.querySelector(".hl-new-toggle")?.focus({ preventScroll: true });
+  }
   async function render() {
     const version = ++serial;
     panel.replaceChildren();
@@ -216,12 +228,50 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
     panel.scrollTop = 0;
     const visible = points.filter((p) => matches(p, state.selected, state.month, state.maxRing));
     const ids = new Set(visible.map((p) => p.id));
+    if (state.tab !== "today") showNew = false;
     try {
       if (state.tab === "today") {
-        stats(panel, L.stats, [
-          visible.filter((p) => p.flags & 2).length,
-          visible.filter((p) => p.month === Math.floor(state.month)).length,
-        ]);
+        const newPapers = visible.filter((p) => p.flags & 2);
+        const newHeading = L.new + " · " + L.count(newPapers.length);
+        if (showNew) {
+          panel.append(
+            button(L.backToToday, () => setNewView(false), "hl-new-toggle"),
+            prose("h2", "hl-panel-title", newHeading),
+          );
+          if (!newPapers.length) {
+            panel.append(prose("p", "hl-empty", L.noNew));
+          } else {
+            newPapers.sort(
+              (a, b) => (b.flags & 16) - (a.flags & 16) || a.ring - b.ring || b.time - a.time,
+            );
+            await paperList(
+              panel,
+              newPapers.map((p) => p.id),
+              batch,
+              version,
+              { showDateAndGuide: true },
+            );
+          }
+          return;
+        }
+        const counters = el("div", "hl-today-stats");
+        const newButton = button("", () => setNewView(true), "hl-new-toggle hl-new-count");
+        newButton.setAttribute("aria-label", newHeading);
+        const arrow = el("span", "hl-stat-arrow", "›");
+        arrow.setAttribute("aria-hidden", "true");
+        newButton.append(
+          el("span", "hl-stat-number", newPapers.length),
+          el("span", "hl-stat-label", L.new),
+          arrow,
+        );
+        const thisMonth = el("div");
+        const monthCount = visible.filter((p) => p.month === Math.floor(state.month)).length;
+        thisMonth.append(
+          el("span", "hl-stat-number", monthCount),
+          el("span", "hl-stat-label", L.thisMonth),
+        );
+        counters.append(newButton, thisMonth);
+        panel.append(counters);
         const brief = today["brief_" + lang] || (today.brief_en && "EN · " + today.brief_en);
         if (brief && state.month === state.latest && !state.selected.length) {
           const sentences = today.sentences || [];
@@ -416,7 +466,7 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         if (serial !== version) return;
         if (citing.length) {
           panel.append(prose("h3", "", L.citations));
-          await paperList(panel, citing, 3, version, a.key);
+          await paperList(panel, citing, 3, version, { citedWork: a.key });
         }
         if (serial !== version) return;
         // Venue totals in M1 are for the full dossier. Only present them with that scope.
