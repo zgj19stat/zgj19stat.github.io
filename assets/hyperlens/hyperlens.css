@@ -320,27 +320,51 @@
   flex: 1;
   min-height: 0;
 }
-#hyperlens .hl-stats {
+#hyperlens .hl-stats,
+#hyperlens .hl-today-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0 0 0.8rem;
   gap: 0.5rem;
 }
-#hyperlens [data-view="today"] .hl-stats {
+#hyperlens .hl-today-stats {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#hyperlens .hl-today-stats > * {
+  display: grid;
+  align-content: start;
+  gap: 0.1rem 0.4rem;
+  min-width: 0;
+  padding: 0.42rem 0.65rem;
+}
+#hyperlens .hl-new-count {
+  grid-template-columns: minmax(0, 1fr) auto;
+  background: #f2f7f9;
+  border-color: #aac5d1;
+}
+#hyperlens .hl-new-count:hover {
+  background: #e6f1f5;
+}
+#hyperlens .hl-stat-arrow {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+  font-size: 1.35rem;
+  color: var(--accent);
 }
 #hyperlens .hl-stats > div {
   display: grid;
   grid-template-rows: 1.9rem auto;
   align-content: start;
 }
-#hyperlens .hl-stats dt {
+#hyperlens .hl-stats dt,
+#hyperlens .hl-stat-label {
   grid-row: 2;
   font-size: 0.73rem;
   font-weight: 500;
   color: var(--muted);
 }
-#hyperlens .hl-stats dd {
+#hyperlens .hl-stats dd,
+#hyperlens .hl-stat-number {
   grid-row: 1;
   font-size: 1.45rem;
   line-height: 1.3;
