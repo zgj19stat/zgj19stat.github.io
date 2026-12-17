@@ -104,6 +104,6 @@ for path, lang in (("hyperlens", "en"), ("cn/hyperlens", "zh")):
 
 for name in ("CV.pdf", "CV_Chinese.pdf"):
     assert (root / "files" / name).read_bytes().startswith(b"%PDF-")
-assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "d22b8826c82ff126cdcb91be4ec313c6f13cc3d54cb0be4ee859b000507b3b63", "English CV changed"
-assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "518658576477fab438d98b3f4325889ba03bee7467ddc52ad0c53423d4ed6777", "Chinese CV changed"
+assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "b643d4847fe821095457a9bd99a02449f87637c5e4f0581d4b4a6bed55208527", "English CV changed"
+assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "9e2900cdc5ee5b801163534a7c416a2c8bb79d5dc2d7bcb201b11942d90868d6", "Chinese CV changed"
 print("PASS: eight bilingual pages, navigation, shared records, map geometry, and PDF links")
