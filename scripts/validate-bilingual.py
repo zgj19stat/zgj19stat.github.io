@@ -48,6 +48,7 @@ for key in ("data-news-id", "data-service-id", "data-award-id", "data-academic-s
 zh_news = zh.attrs("data-news-id")
 assert len(zh_news) == 5 and zh_news[0]["data-news-id"] == "chase-iclr-2027"
 assert "获 <em>ICLR 2027</em> 接收。" in zh.html
+assert "研讨会版本也获 <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents</em> 接收。" in zh.html
 assert "我的合作者姜宇航" in re.sub(r"<[^>]+>", "", zh.html) and "获评“杰出报告人”" in zh.html
 for professor in ("张三国教授", "周豆豆教授", "马双鸽教授", "梅好教授", "任明旸教授"):
     assert f">{professor}</a>" in zh.html, f"Missing Chinese homepage link for {professor}"
@@ -98,6 +99,6 @@ for path, lang in (("hyperlens", "en"), ("cn/hyperlens", "zh")):
 
 for name in ("CV.pdf", "CV_Chinese.pdf"):
     assert (root / "files" / name).read_bytes().startswith(b"%PDF-")
-assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "e4b9de2fdb5b1c1115a5c6b365945bc27e12bea11e393226e3087705d94bcd20", "English CV changed"
-assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "eff7d0f48d4ce38581e2455fb7ee13a00296fa9190c8de324fe0565701e00493", "Chinese CV changed"
+assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "d22b8826c82ff126cdcb91be4ec313c6f13cc3d54cb0be4ee859b000507b3b63", "English CV changed"
+assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "518658576477fab438d98b3f4325889ba03bee7467ddc52ad0c53423d4ed6777", "Chinese CV changed"
 print("PASS: eight bilingual pages, navigation, shared records, map geometry, and PDF links")

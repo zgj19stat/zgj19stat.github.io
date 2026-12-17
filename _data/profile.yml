@@ -3,10 +3,14 @@ news:
     date: "2026-12"
     en:
       date: "Dec. 2026"
-      text: 'Our paper “Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts” has been accepted at <em>ICLR 2027</em>.'
+      text: >-
+        Our paper “Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts” has been accepted at <em>ICLR 2027</em>.
+        The workshop version was also accepted at the <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents</em>.
     zh:
       date: "2026年12月"
-      text: '我们的论文《Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts》获 <em>ICLR 2027</em> 接收。'
+      text: >-
+        我们的论文《Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts》获 <em>ICLR 2027</em> 接收。
+        研讨会版本也获 <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents</em> 接收。
   - id: ladder-presenter-2026
     date: "2026-11"
     en:
