@@ -98,7 +98,8 @@ def validate_home(path: Path) -> None:
             "each news date must have a separate event column")
     require(
         "Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts" in news_text[0]
-        and "has been accepted at ICLR 2027." in news_text[0],
+        and "has been accepted at ICLR 2027." in news_text[0]
+        and "also accepted at the AAAI 2027 Workshop on Trustworthy Evolution of AI Agents." in news_text[0],
         "the CHASE acceptance news is incorrect",
     )
     require(
