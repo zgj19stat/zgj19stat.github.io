@@ -1,4 +1,12 @@
 news:
+  - id: chase-iclr-2027
+    date: "2026-12"
+    en:
+      date: "Dec. 2026"
+      text: 'Our paper “Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts” has been accepted at <em>ICLR 2027</em>.'
+    zh:
+      date: "2026年12月"
+      text: '我们的论文《Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts》获 <em>ICLR 2027</em> 接收。'
   - id: ladder-presenter-2026
     date: "2026-11"
     en:
