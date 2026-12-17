@@ -45,7 +45,9 @@ for en_path, zh_path in pairs:
 en, zh = [Page(root / p / "index.html") for p in ("", "cn")]
 for key in ("data-news-id", "data-service-id", "data-award-id", "data-academic-stage"):
     assert [a[key] for a in en.attrs(key)] == [a[key] for a in zh.attrs(key)]
-assert len(zh.attrs("data-news-id")) == 4
+zh_news = zh.attrs("data-news-id")
+assert len(zh_news) == 5 and zh_news[0]["data-news-id"] == "chase-iclr-2027"
+assert "获 <em>ICLR 2027</em> 接收。" in zh.html
 assert "我的合作者姜宇航" in re.sub(r"<[^>]+>", "", zh.html) and "获评“杰出报告人”" in zh.html
 for professor in ("张三国教授", "周豆豆教授", "马双鸽教授", "梅好教授", "任明旸教授"):
     assert f">{professor}</a>" in zh.html, f"Missing Chinese homepage link for {professor}"

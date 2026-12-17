@@ -343,9 +343,9 @@ def main() -> int:
     chase_start = html.index('<li id="bad-genius-harness-evolution"')
     chase_end = html.index("</li>", chase_start)
     chase_entry = html[chase_start:chase_end]
-    require("Under review, Sep. 2026." in chase_entry, "the CHASE review status or date is missing")
-    require("Under review · Sep 2026" in html, "the CHASE map metadata is not updated")
-    require("ICLR" not in chase_entry, "the CHASE entry must not expose its submission venue")
+    require("Accepted at <em>ICLR 2027</em>, Dec. 2026." in chase_entry, "the CHASE acceptance status or date is missing")
+    chase_node = parser.paper_nodes["bad-genius-harness-evolution"]
+    require("Accepted at ICLR 2027 · Dec 2026" in chase_node.get("aria-label", ""), "the CHASE map status is incorrect")
     require(
         chase_entry.count('href="https://arxiv.org/abs/2609.18366"') == 1,
         "the CHASE entry must expose exactly one official arXiv link",
