@@ -78,6 +78,11 @@ english_talks = re.findall(r'<li[^>]*data-talk-id[^>]*>(.*?)</li>', en.html, re.
 assert not re.search(r"[\u4e00-\u9fff]", "".join(english_talks)), "Chinese remains in English talk entries"
 
 en, zh = [Page(root / p / "index.html") for p in ("publications", "cn/publications")]
+research_areas = ["agent-research", "network-and-graphical-models", "statistical-machine-learning"]
+for page in (en, zh):
+    areas = [attrs["aria-labelledby"] for tag, attrs in page.tags
+             if tag == "section" and attrs.get("class") == "publication-area"]
+    assert areas == research_areas, f"unexpected research section order: {areas}"
 for key in ("data-work-id", "data-hyperedge-shape", "data-timeline-stem"):
     assert en.attrs(key) == zh.attrs(key), f"map geometry/metadata differs: {key}"
 entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>', p.html, re.S)

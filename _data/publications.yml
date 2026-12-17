@@ -1,15 +1,15 @@
 areas:
-  - id: statistical-machine-learning
-    title: "Statistical Machine Learning"
-    description: "Domain generalization, transfer and multi-source learning, multimodal prediction, and federated learning."
+  - id: agent-research
+    title: "Agent Research"
+    description: "Agent evaluation, Harness evolution, Multi-Agent System."
 
   - id: network-and-graphical-models
     title: "Network and Graphical Models"
     description: "Latent space modeling, hypergraph representation, and community or hub detection in complex networks."
 
-  - id: agent-research
-    title: "Agent Research"
-    description: "Agent evaluation, Harness evolution, Multi-Agent System."
+  - id: statistical-machine-learning
+    title: "Statistical Machine Learning"
+    description: "Domain generalization, transfer and multi-source learning, multimodal prediction, and federated learning."
 
 # Timeline units per calendar month; each year begins where the previous one ends.
 timeline_years:
