@@ -86,20 +86,19 @@ def validate_home(path: Path) -> None:
     require('<ul class="recent-news" role="list" aria-labelledby="recent-news">' in news_html,
             "Recent news must retain its accessible list structure")
     news_items = re.findall(r'<li class="recent-news__item"[^>]*>(.*?)</li>', news_html, re.DOTALL)
-    require(len(news_items) == 5, "Recent news must contain the five requested updates")
+    require(len(news_items) == 4, "Recent news must contain the four current updates")
     news_text = [" ".join(unescape(re.sub(r"<[^>]+>", "", item)).split()) for item in news_items]
     require(
         re.findall(r'<time class="recent-news__date" datetime="([^"]+)">([^<]+)</time>', news_html)
         == [("2026-12", "Dec. 2026"), ("2026-11", "Nov. 2026"), ("2026-10", "Oct. 2026"),
-            ("2026-10", "Oct. 2026"), ("2026-08", "Aug. 2026")],
+            ("2026-10", "Oct. 2026")],
         "Recent news dates must appear in reverse chronological order",
     )
     require(news_html.count('class="recent-news__event"') == len(news_items),
             "each news date must have a separate event column")
     require(
         "Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts" in news_text[0]
-        and "has been accepted at ICLR 2027." in news_text[0]
-        and "also accepted at the AAAI 2027 Workshop on Trustworthy Evolution of AI Agents." in news_text[0],
+        and "has been accepted at ICLR 2027." in news_text[0],
         "the CHASE acceptance news is incorrect",
     )
     require(
@@ -116,11 +115,6 @@ def validate_home(path: Path) -> None:
     require(
         news_text[3] == "Oct. 2026 I receive the National Scholarship for Doctoral Students.",
         "the doctoral scholarship news is incorrect",
-    )
-    require(
-        news_text[4] == "Aug. 2026 I will be visiting Prof. Doudou Zhou in the Department of Statistics and Data Science at "
-        "National University of Singapore from September 1, 2026 to August 31, 2027.",
-        "the dated NUS visit announcement is incorrect",
     )
 
 

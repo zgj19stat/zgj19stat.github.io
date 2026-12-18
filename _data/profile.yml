@@ -5,12 +5,10 @@ news:
       date: "Dec. 2026"
       text: >-
         Our paper “Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts” has been accepted at <em>ICLR 2027</em>.
-        The workshop version was also accepted at the <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents</em>.
     zh:
       date: "2026年12月"
       text: >-
         我们的论文《Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts》获 <em>ICLR 2027</em> 接收。
-        研讨会版本也获 <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents</em> 接收。
   - id: ladder-presenter-2026
     date: "2026-11"
     en:
@@ -35,14 +33,6 @@ news:
     zh:
       date: "2026年10月"
       text: "获得博士研究生国家奖学金。"
-  - id: nus-visit-2026
-    date: "2026-08"
-    en:
-      date: "Aug. 2026"
-      text: "I will be visiting Prof. Doudou Zhou in the Department of Statistics and Data Science at National University of Singapore from September 1, 2026 to August 31, 2027."
-    zh:
-      date: "2026年8月"
-      text: "我将于2026年9月1日至2027年8月31日在新加坡国立大学统计与数据科学系访学，合作导师为周豆豆教授。"
 service:
   - id: aoas
     venue: "The Annals of Applied Statistics (AOAS)"
