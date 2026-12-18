@@ -45,10 +45,10 @@ for en_path, zh_path in pairs:
 en, zh = [Page(root / p / "index.html") for p in ("", "cn")]
 for key in ("data-news-id", "data-service-id", "data-award-id", "data-academic-stage"):
     assert [a[key] for a in en.attrs(key)] == [a[key] for a in zh.attrs(key)]
-zh_news = zh.attrs("data-news-id")
-assert len(zh_news) == 5 and zh_news[0]["data-news-id"] == "chase-iclr-2027"
+assert [item["data-news-id"] for item in zh.attrs("data-news-id")] == [
+    "chase-iclr-2027", "ladder-presenter-2026", "biometrics-2026", "scholarship-2026",
+]
 assert "获 <em>ICLR 2027</em> 接收。" in zh.html
-assert "研讨会版本也获 <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents</em> 接收。" in zh.html
 assert "我的合作者姜宇航" in re.sub(r"<[^>]+>", "", zh.html) and "获评“杰出报告人”" in zh.html
 for professor in ("张三国教授", "周豆豆教授", "马双鸽教授", "梅好教授", "任明旸教授"):
     assert f">{professor}</a>" in zh.html, f"Missing Chinese homepage link for {professor}"
@@ -66,6 +66,7 @@ for page, heading, role in ((en, "Academic Service", "Reviewer"), (zh, "学术�
 for page, presenter in ((en, "Yuhang Jiang"), (zh, "姜宇航")):
     assert "Merit Student" not in page.html and "Graduate Student Research Forum" not in page.html
     news = re.search(r'<ul class="recent-news".*?</ul>', page.html, re.S).group()
+    assert "AAAI 2027 Workshop" not in news
     assert re.findall(r'<a\b[^>]*>.*?</a>', news, re.S) == [f'<a href="https://rainstat26.github.io/en/">{presenter}</a>']
 assert "教育经历" in zh.html and "教学经历" in zh.html
 assert "中国科协青年人才培育工程博士生专项计划" in zh.html
