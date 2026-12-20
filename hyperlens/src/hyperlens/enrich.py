@@ -144,10 +144,12 @@ def valid_result(task, value, payload):
         reading.validate(value, payload)
 
 
-def eligible_for_guide(paper, entry, cutoff):
+def eligible_for_guide(paper, entry, cutoff, end=None):
+    retry = (end is not None and (entry.get("card") or {}).get("basis") == "abstract"
+             and entry.get("fulltext_checked", "") < end)
     return (
         reading.admission(paper, entry) >= cutoff
-        and not reading.current(entry)
+        and (not reading.current(entry) or retry)
         and has_core_evidence(entry.get("judge", {}), entry.get("assessment"))
     )
 
@@ -399,26 +401,35 @@ def enrich(
         key = entry["judge"]["closest_anchor"]
         if key not in anchor_by_key:
             return
+        src = source_for(p, True)
+        if src["source"] == "abstract" and reading.current(entry):
+            # Check again next collection day without generating the same guide.
+            with lock:
+                entry["fulltext_checked"] = end
+                persist()
+            return
+        if not src["abstract"] and not src.get("blocks"):
+            src["abstract"] = available_abstract(p)
+            if not src["abstract"]:
+                return
         anchor = comparison_work(key)
         if not anchor["abstract"] and not anchor.get("blocks"):
             print(f"Waiting for comparison material for {key}", flush=True)
             return
-        if not p.get("arxiv_abstract") and not p.get("abstract"):
-            p["abstract"] = available_abstract(p)
-        src = source_for(p, True)
-        if not src["abstract"] and not src.get("blocks"):
-            return
+        judgement = entry["judge"]
         payload = dict(paper=reading.model_input(src), anchor=reading.model_input(anchor),
-                       category=entry["judge"]["contribution"])
+                       category=judgement["contribution"],
+                       focus=dict(basis=judgement["core_basis"], reason=judgement["why_en"]))
         card, actual = call("card", reading.INSTRUCTION, payload)
         if card:
             with lock:
                 entry["card"] = reading.finalize(card, src, anchor, actual)
+                entry["fulltext_checked"] = end
                 persist()
-                print(f"Saved bilingual reading for {p['id']} with {key} ({actual})", flush=True)
+                print(f"Saved bilingual reading for {p['id']} with {key} ({actual}, {src['source']})", flush=True)
 
     if remaining["card"] > 0 and not counts.get("exhausted"):
-        guides = [p for p in selected if eligible_for_guide(p, notes["papers"][p["id"]], cutoff)]
+        guides = [p for p in selected if eligible_for_guide(p, notes["papers"][p["id"]], cutoff, end)]
         guides.sort(key=lambda p: p["date"], reverse=True)
         with ThreadPoolExecutor(max_workers=settings.get("judge_workers", 1)) as pool:
             list(pool.map(write_guide, guides))

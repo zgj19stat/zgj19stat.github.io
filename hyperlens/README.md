@@ -169,12 +169,27 @@ digest sentences per language. The comparison and implication are labelled as AI
 analysis. For core papers the assessed anchor is also used for dossiers, map
 highlighting and feeds. Geometry and the expandable cosine ranking are unchanged.
 
-The worker prefers arXiv HTML with section and table addresses, then a page-indexed
-PDF. Long documents get a selection of passages. It uses the same process for the
-comparison work, with additional public preprints in `reading_preprints`. The UI
-labels the evidence scope for each side independently. If the only available source
-is an abstract, it explicitly says so. If neither a usable abstract nor text is
-available, the item stays pending. Unrecognized reference IDs fail validation.
+The worker tries arXiv HTML and PDF, OpenAlex open copies, and the DOI or repository
+page's PDF metadata and download links. It also accepts matching HTML articles
+with substantial, addressable introductory and results or discussion sections.
+When no arXiv ID is known it also checks for
+a preprint with a matching title and author. Retrieval uses public HTTPS addresses
+only, checks redirects and limits file size to 48 MB. Install Poppler's `pdftotext`
+on the worker to enable PDF extraction. It checks the title and, when supplied,
+an author surname on the opening pages. PDF evidence links use physical file page
+numbers, including covers and blank pages in the numbering. No downloaded papers
+are retained. The comparison work uses the same reader and may have an additional
+public preprint in `reading_preprints`.
+
+The relevance assessment gives the reader a question to check against the text,
+especially for theses with multiple studies. The UI labels the evidence for each
+side independently. The reader selects passages above 200,000 extracted characters
+for the paper or 80,000 for the comparison. Text extraction does not read image-only
+content. During the seven-day window each new collection date triggers another
+check for papers with abstract-only readings. An unsuccessful lookup preserves
+the existing reading without another model call. A validated upgrade refreshes
+the guide and its digest without rejudging relevance. If neither a usable abstract
+nor text is available, the item stays pending. Unrecognized reference IDs fail validation.
 Optional charts require method labels and corresponding numeric cells in a common
 row or column of one cited table. This structural check does not verify every claim.
 

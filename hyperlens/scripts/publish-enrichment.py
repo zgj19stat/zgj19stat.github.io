@@ -67,8 +67,7 @@ def combine(data, added, version):
         ):
             current["papers"][key] = {**old, **item}
         elif item["judge"] == old["judge"]:
-            if reading.current(item) and not reading.current(old):
-                old["card"] = item["card"]
+            reading.merge_reading(old, item)
             if item.get("core_since") and not old.get("core_since"):
                 old["core_since"] = item["core_since"]
     for day, per_backend in added.get("calls", {}).items():
@@ -96,6 +95,7 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             text=True,
         ).strip()
         if (remote == prior["revision"] and prior.get("reading_version") == reading.VERSION
+                and prior.get("source_version") == reading.SOURCE_VERSION
                 and time.time() < prior["check_after"]):
             print("No new collection and no assessment retry due.", flush=True)
             sys.exit(0)
@@ -236,10 +236,11 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         notes = load_notes(data)
         cutoff = guide_cutoff(meta["window"]["end"])
         pending = meta["counts"]["screened"] < meta["counts"]["screening_pool"] or any(
-            eligible_for_guide(p, notes["papers"].get(p["id"], {}), cutoff)
+            eligible_for_guide(p, notes["papers"].get(p["id"], {}), cutoff, meta["window"]["end"])
             for p in records
             if p["score"]["included"]
         )
         delay = 3600 if pending else 86400
         revision = sha if tree != git(data, "rev-parse", base + "^{tree}") else base
-        save(cursor, json.dumps(dict(revision=revision, reading_version=reading.VERSION, check_after=time.time() + delay)).encode())
+        save(cursor, json.dumps(dict(revision=revision, reading_version=reading.VERSION,
+                                     source_version=reading.SOURCE_VERSION, check_after=time.time() + delay)).encode())
