@@ -89,6 +89,18 @@ export function details(dialog, store, model, L, lang) {
         L.themeFilter,
         p.themes.map((id) => model.lens.themes.find((t) => t.id === id).name).join(" · "),
       );
+      const similarity = el("details", "hl-similarity");
+      similarity.append(
+        el("summary", "", L.closestWorks),
+        prose("p", "hl-meta", L.similarityHelp),
+        prose(
+          "p", "",
+          p.closest
+            .map((c) => model.lens.anchors[c.index].short + " (" + c.cosine.toFixed(2) + ")")
+            .join(" · "),
+        ),
+      );
+      body.append(similarity);
       if (p.card) {
         const card = p.card[lang] || p.card.en;
         if (card) {
@@ -114,18 +126,6 @@ export function details(dialog, store, model, L, lang) {
       if (p.abstract_source === "arXiv") section(L.abstract, p.abstract);
       for (const c of p.contexts || [])
         section(L.evidence, typeof c === "string" ? c : c.sentence || c.text);
-      const similarity = el("details", "hl-similarity");
-      similarity.append(
-        el("summary", "", L.closestWorks),
-        prose("p", "hl-meta", L.similarityHelp),
-        prose(
-          "p", "",
-          p.closest
-            .map((c) => model.lens.anchors[c.index].short + " (" + c.cosine.toFixed(2) + ")")
-            .join(" · "),
-        ),
-      );
-      body.append(similarity);
       const citation = bibtex(p),
         actions = el("div", "hl-links");
       const save = () => download(id.replace(/[^\w-]/g, "_") + ".bib", citation);
