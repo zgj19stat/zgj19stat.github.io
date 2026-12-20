@@ -344,14 +344,10 @@ def main() -> int:
     chase_end = html.index("</li>", chase_start)
     chase_entry = html[chase_start:chase_end]
     require("Accepted at <em>ICLR 2027</em>, Dec. 2026." in chase_entry, "the CHASE acceptance status or date is missing")
-    require(
-        "Workshop version accepted at the <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents: "
-        "An Agent Operating System Perspective</em>." in chase_entry,
-        "the CHASE workshop acceptance is missing",
-    )
+    require("AAAI 2027 Workshop" not in chase_entry, "the CHASE entry still mentions the withdrawn workshop version")
     chase_node = parser.paper_nodes["bad-genius-harness-evolution"]
     require(
-        "Accepted at ICLR 2027 and an AAAI 2027 workshop · Dec 2026" in chase_node.get("aria-label", ""),
+        "Accepted at ICLR 2027 · Dec 2026" in chase_node.get("aria-label", ""),
         "the CHASE map status is incorrect",
     )
     require(

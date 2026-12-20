@@ -438,12 +438,10 @@ works:
     stage: manuscript
     title: "Bad Genius: Counterfactual-Guided Harness Evolution Beyond Task-Specific Shortcuts"
     map_label: "CHASE"
-    map_meta: "Accepted at ICLR 2027 and an AAAI 2027 workshop · Dec 2026"
+    map_meta: "Accepted at ICLR 2027 · Dec 2026"
     authors_html: >-
       <strong>Guojun Zhu</strong>, Xunheng Huang, Peng Yin, Jiahui Xie, Sanguo Zhang, Doudou Zhou<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
-    details_html: >-
-      Accepted at <em>ICLR 2027</em>, Dec. 2026.<br>
-      Workshop version accepted at the <em>AAAI 2027 Workshop on Trustworthy Evolution of AI Agents: An Agent Operating System Perspective</em>.
+    details_html: "Accepted at <em>ICLR 2027</em>, Dec. 2026."
     links:
       - label: "arXiv"
         url: "https://arxiv.org/abs/2609.18366"
