@@ -17,7 +17,7 @@ def codex_binary():
 
 
 TEXT = {"type": "string"}
-FIELDS = ("problem", "setting", "method", "evaluation", "results", "limitations")
+FIELDS = ("headline", "summary", "comparison", "method", "results", "limitations", "takeaway", "brief")
 RELATIONS = ["extends", "competes", "complements", "applies", "none"]
 CORE_BASES = ("research_question", "method", "evaluation")
 CONTRIBUTIONS = [
@@ -60,18 +60,19 @@ def schemas(themes, anchors):
         contribution=choice(CONTRIBUTIONS),
         core_basis=choice((*CORE_BASES, "none")),
     )
-    prose = obj(**dict.fromkeys(FIELDS, TEXT), read_first=TEXT)
+    prose = obj(**dict.fromkeys(FIELDS, TEXT))
     return dict(
         judge=obj(items=array(entry)),
         card=obj(
             en=prose,
             zh=prose,
-            source=obj(**dict.fromkeys(FIELDS, choice(["abstract", "fulltext"]))),
+            references=obj(method=array(TEXT), results=array(TEXT), limitations=array(TEXT)),
+            chart=obj(en=TEXT, zh=TEXT, unit=choice(["percent", "count", "none"]),
+                      rows=array(obj(label=TEXT, value=TEXT))),
             code_url=TEXT,
             data_urls=array(TEXT),
             models_used=array(TEXT),
         ),
-        brief=obj(sentences=array(obj(ids=array(TEXT), en=TEXT, zh=TEXT))),
     )
 
 

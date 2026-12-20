@@ -144,7 +144,7 @@ actual Pages mode on each build and runs only in Actions mode. To roll back,
 select **Deploy from a branch → master → /(root)**. Two successive scheduled
 harvests with successful live deployments complete the M3 acceptance check.
 
-### Paper assessment and reading guides (M4)
+### Paper assessment and AI readings (M4)
 
 Each paper has a SPECTER score. The footer shows how many eligible papers received an AI assessment,
 including papers subsequently judged out of scope. Every eligible paper enters the
@@ -157,12 +157,30 @@ Older grade-3 assessments are queued for a stricter review. The map opens on the
 core ring. Paper details show the AI's comparison first and place cosine scores
 in an expandable section.
 
-New guides are written for core papers from the latest seven days in the
-collection. The public snapshot expires older guides based on the paper date.
-Each guide contains a bilingual comparison with a personal work, a reading
-suggestion and six short fields with evidence labels. The worker reads arXiv HTML
-or PDF when possible. Abstract-only guides are labelled. The daily brief links to
-the papers behind each sentence. Judgement reasons also appear in the Atom feeds.
+Every new core admission enters the reading queue, including an older paper first
+admitted after a delayed abstract. Each reading stays visible for seven collection
+days from the later of publication and admission. Existing records without an admission
+date use their publication date. The reader checks for outdated reading versions
+independently of the relevance prompt, so a format upgrade reuses the assessments.
+
+A single bilingual response covers the main finding, mechanism, supporting evidence,
+limitations, comparison with the assessed work, a practical implication and two short
+digest sentences per language. The comparison and implication are labelled as AI
+analysis. For core papers the assessed anchor is also used for dossiers, map
+highlighting and feeds. Geometry and the expandable cosine ranking are unchanged.
+
+The worker prefers arXiv HTML with section and table addresses, then a page-indexed
+PDF. Long documents get a selection of passages. It uses the same process for the
+comparison work, with additional public preprints in `reading_preprints`. The UI
+labels the evidence scope for each side independently. If the only available source
+is an abstract, it explicitly says so. If neither a usable abstract nor text is
+available, the item stays pending. Unrecognized reference IDs fail validation.
+Optional charts require method labels and corresponding numeric cells in a common
+row or column of one cited table. This structural check does not verify every claim.
+
+Each rebuild derives the bilingual digest and Atom summaries from the available
+readings for the current batch. A retry adds missing entries without a second digest
+call. Earlier readings in the seven-day window remain accessible in the same list.
 
 For a local preview, use a disposable copy of the data branch and run from
 the hyperlens directory in the project Python environment:
@@ -180,13 +198,15 @@ time** (Mac time zone set to Singapore). An unchanged collection pauses between
 checks, with an hourly retry when assessment work remains. Before
 the full-queue configuration reaches master, the job writes its receipts to
 `~/.local/state/hyperlens/pending-codex.json`. After merge, the same job publishes
-validated results with the signed-in GitHub account.
+validated results with the signed-in GitHub account. Reinstall the snapshot after
+merging a reader upgrade. The scheduled cursor checks the reading version so the
+first pass can refresh existing readings even if the collection is unchanged.
 
 The reader requests GPT-6.2 Sol with xhigh reasoning. If the account cannot select
 Sol it requests the account default with the same effort and records the effective
 model. Quota exhaustion leaves pending papers for the next run. Completed papers
 are reused across collection days; a changed embedding or prompt version invalidates
-the earlier judgement. Reading guides and daily briefs have separate limits.
+the earlier judgement. The Codex reading queue has no daily count cap.
 Use `--assess-only` to backfill grades and bilingual explanations.
 The optional Claude workflow checks the repository secret after a successful
 collection and skips its worker when absent. The Claude worker can supply guides and briefs. Relevance assessments use Codex.

@@ -8,17 +8,17 @@ import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from functools import lru_cache
 from threading import RLock
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from urllib.parse import urlsplit
 
 import numpy as np
 import yaml
 
 from .build import build, guide_cutoff, validate
 from .daily import read
-from .llm import base
+from .llm import base, reading
 from .transport import save
 
 JUDGE = """Judge relevance to the owner's works, not research quality. Compare each paper's
@@ -34,16 +34,6 @@ In the explanations, give a concrete overlap and the main difference where the a
 support one. Use <=30 English words and <=60 Chinese characters. A relation is conceptual,
 not evidence of citation. Return one result per requested ID; use only listed theme IDs and
 anchor keys. Grade 0 may have no themes."""
-CARD = """Write a reading guide in English and idiomatic Chinese. Explain the question, setting,
-method, evaluation, findings and limitations. State only what the supplied source supports.
-Use evidence labels for every field. Identify one specific place to start reading, by section name,
-figure or table only if visible in the excerpts. If only an abstract is supplied, say what to
-look for without inventing section numbers. Distinguish a survey from a benchmark. Keep each
-English field <=60 words and Chinese field <=120 characters. Use empty strings for unknown details;
-only list resource URLs that are literally present in the provided source. Paraphrase."""
-BRIEF = """Write a bilingual digest of the supplied new papers. Write 3–5 short sentences if there
-are enough papers, otherwise 1–2; cite the provided IDs for each sentence. Report concrete findings
-or contrasts, only for the named papers. Do not generalize to trends across the whole field."""
 
 
 def digest(value):
@@ -110,7 +100,10 @@ def materialize(papers, notes, cfg, thresholds=None):
             depth = min(score["depth"], math.nextafter(hi, 0) if ring < 2 else hi)
             score.update(ring=ring, depth=max(lo, depth), themes=j["themes"] or score["themes"])
         card = entry.get("card") if score["ring"] == 0 else None
-        if card:
+        if card and card.get("version"):
+            if not reading.current(entry):
+                card = None
+        elif card:
             card = dict(card)
             for lang in ("en", "zh"):
                 card[lang] = {
@@ -122,7 +115,8 @@ def materialize(papers, notes, cfg, thresholds=None):
                     )
                     for k, v in card[lang].items()
                 }
-        out.append(dict(p, score=score, judgement=j, assessment=entry.get("assessment"), card=card))
+        out.append(dict(p, score=score, judgement=j, assessment=entry.get("assessment"),
+                        core_since=entry.get("core_since"), card=card))
     return out
 
 
@@ -147,34 +141,13 @@ def valid_result(task, value, payload):
             ):
                 raise ValueError("Invalid judgement explanation or themes")
     elif task == "card":
-        for lang in ("en", "zh"):
-            fields = value[lang]
-            if not all(fields[k].strip() for k in ("problem", "method", "read_first")):
-                raise ValueError("Empty reading guide")
-            if any((len(s.split()) > 60 if lang == "en" else len(s) > 120) for s in fields.values()):
-                raise ValueError("Reading guide exceeds field budget")
-        src = payload["paper"]
-        if src["source"] == "abstract" and "fulltext" in value["source"].values():
-            raise ValueError("Full-text claim based on abstract only")
-        evidence = src.get("excerpts", "") + src["abstract"]
-        if any(
-            urlsplit(u).scheme not in ("https", "http") or u not in evidence
-            for u in filter(None, [value["code_url"], *value["data_urls"]])
-        ):
-            raise ValueError("Unsupported resource URL")
-    else:
-        ids = {p["id"] for p in payload["papers"]}
-        if not 1 <= len(value["sentences"]) <= 5 or any(
-            not s["ids"] or set(s["ids"]) - ids or not s["en"].strip() or not s["zh"].strip()
-            for s in value["sentences"]
-        ):
-            raise ValueError("Brief has unsupported sentences")
+        reading.validate(value, payload)
 
 
 def eligible_for_guide(paper, entry, cutoff):
     return (
-        paper["date"] >= cutoff
-        and not entry.get("card")
+        reading.admission(paper, entry) >= cutoff
+        and not reading.current(entry)
         and has_core_evidence(entry.get("judge", {}), entry.get("assessment"))
     )
 
@@ -378,6 +351,8 @@ def enrich(
             with lock:
                 for j in value["items"]:
                     entry = notes["papers"][j["id"]]
+                    if j["grade"] == 3:
+                        entry["core_since"] = meta["window"]["end"]
                     entry["judge"] = j
                     entry["assessment"] = dict(
                         backend=backend, model=actual, effort=effort, basis=evidence[j["id"]], date=day
@@ -404,54 +379,50 @@ def enrich(
     cutoff = guide_cutoff(end)
     recent = [p for p in selected if p["date"] >= cutoff]
     judge_papers(recent)
+    judge_papers([p for p in selected if p["date"] < cutoff])
+
+    anchor_by_key = {a["key"]: a for a in anchors}
+
+    @lru_cache(maxsize=None)
+    def comparison_work(key):
+        url = ""
+        if (root / "abstracts" / (key + ".txt")).is_file():
+            url = reading.owner_abstract_url(cfg["repository"], key)
+        return reading.anchor_source(
+            anchor_by_key[key], anchor_text.get(key, ""), cfg.get("reading_preprints", {}), url
+        )
 
     def write_guide(p):
         entry = notes["papers"][p["id"]]
         if remaining["card"] <= 0 or counts.get("exhausted"):
             return
+        key = entry["judge"]["closest_anchor"]
+        if key not in anchor_by_key:
+            return
+        anchor = comparison_work(key)
+        if not anchor["abstract"] and not anchor.get("blocks"):
+            print(f"Waiting for comparison material for {key}", flush=True)
+            return
         if not p.get("arxiv_abstract") and not p.get("abstract"):
             p["abstract"] = available_abstract(p)
         src = source_for(p, True)
-        if not src["abstract"] and not src.get("excerpts"):
+        if not src["abstract"] and not src.get("blocks"):
             return
-        card, _ = call("card", CARD, dict(paper=src, judgement=entry["judge"]))
+        payload = dict(paper=reading.model_input(src), anchor=reading.model_input(anchor),
+                       category=entry["judge"]["contribution"])
+        card, actual = call("card", reading.INSTRUCTION, payload)
         if card:
             with lock:
-                entry["card"] = dict(card, basis=src["source"], url=src["url"])
+                entry["card"] = reading.finalize(card, src, anchor, actual)
                 persist()
-                print(f"Saved reading guide for {p['id']}", flush=True)
+                print(f"Saved bilingual reading for {p['id']} with {key} ({actual})", flush=True)
 
     if remaining["card"] > 0 and not counts.get("exhausted"):
-        guides = [p for p in recent if eligible_for_guide(p, notes["papers"][p["id"]], cutoff)]
+        guides = [p for p in selected if eligible_for_guide(p, notes["papers"][p["id"]], cutoff)]
         guides.sort(key=lambda p: p["date"], reverse=True)
         with ThreadPoolExecutor(max_workers=settings.get("judge_workers", 1)) as pool:
             list(pool.map(write_guide, guides))
 
-    fresh = [
-        p for p in selected
-        if p["new"] and p["date"] >= cutoff
-        and (entry := notes["papers"][p["id"]]).get("card")
-        and has_core_evidence(entry["judge"], entry.get("assessment"))
-    ][:8]
-    if fresh and end not in notes["briefs"]:
-        brief, _ = call(
-            "brief",
-            BRIEF,
-            dict(
-                papers=[
-                    dict(
-                        id=p["id"],
-                        title=p["title"],
-                        guide=notes["papers"][p["id"]]["card"]["en"],
-                    )
-                    for p in fresh
-                ]
-            ),
-        )
-        if brief:
-            notes["briefs"][end] = brief
-            persist()
-    judge_papers([p for p in selected if p["date"] < cutoff])
     rebuild(root, store, notes)
 
 
@@ -476,7 +447,6 @@ def rebuild(root, store, notes):
             end,
             meta["updated_at"],
             meta["collection"],
-            notes["briefs"].get(end),
             research,
             store / "state/embeddings",
         )
@@ -500,5 +470,5 @@ if __name__ == "__main__":
         args.data.resolve(),
         args.backend,
         core_only=args.core_only,
-        limits={"card": 0, "brief": 0} if args.assess_only else None,
+        limits={"card": 0} if args.assess_only else None,
     )

@@ -59,12 +59,83 @@ def preprint_abstract(paper):
     return ""
 
 
-def source_for(paper, full):
+def html_blocks(article):
+    """Keep section and table addresses, and avoid duplicating MathML and TeX."""
+    for elem in article.select("nav,script,style,.ltx_bibliography,.ltx_page_footer,.ltx_authors"):
+        elem.decompose()
+    for math in article.select("math[alttext]"):
+        math.replace_with(" " + math["alttext"] + " ")
+    tables = {}
+    for figure in article.select("figure[id]"):
+        rows = [
+            [" ".join(cell.stripped_strings) for cell in row.find_all(["td", "th"], recursive=False)]
+            for row in figure.select("tr")
+        ]
+        if rows:
+            tables[figure["id"]] = rows
+    for row in article.select("tr"):
+        row.insert_before("\n")
+        for cell in row.find_all(["td", "th"], recursive=False):
+            cell.insert_after(" | ")
+    groups = {}
+    for node in article.strings:
+        text = " ".join(node.split()) if node.strip() else ("\n" if node == "\n" else "")
+        if not text:
+            continue
+        parent = node.find_parent(["figure", "section"], id=True)
+        key = parent["id"] if parent else ""
+        groups.setdefault(key, []).append(text)
+    blocks = []
+    for key, values in groups.items():
+        body = " ".join(values).strip()
+        if body and re.fullmatch(r"[a-zA-Z0-9._:-]*", key):
+            block = {"id": key or "front", "text": body}
+            if key in tables:
+                block["rows"] = tables[key]
+            blocks.append(block)
+    return blocks
+
+
+# Give each section or PDF page a share before expanding high-value evidence.
+PRIORITY = re.compile(
+    r"theorem|proposition|proof|assumption|condition|method|algorithm|experiment|"
+    r"screening|main result|table |ablation|evaluation|limitation|discussion|conclusion", re.I
+)
+
+
+def passages(blocks, budget):
+    if sum(len(b["text"]) for b in blocks) <= budget:
+        return blocks, False
+    # On unusually long papers prefer methods, main tables and limitations over appendices.
+    order = sorted(range(len(blocks)), key=lambda i: (
+        blocks[i]["id"].startswith("A"), not PRIORITY.search(blocks[i]["text"][:240]), i
+    ))
+    sizes = [0] * len(blocks)
+    for target in (600, 2400, 6000, budget):
+        for i in order:
+            add = min(target - sizes[i], len(blocks[i]["text"]) - sizes[i], budget)
+            sizes[i] += max(0, add)
+            budget -= max(0, add)
+        if not budget:
+            break
+    result = []
+    for block, size in zip(blocks, sizes):
+        if not size:
+            continue
+        body = block["text"]
+        if size < len(body):
+            split = 2 * size // 3
+            body = body[:split] + " […] " + body[split-size:]
+        result.append(dict(block, text=body))
+    return result, True
+
+
+def source_for(paper, full, *, budget=115000):
+    from ..resolve import match_title
+
     abstract = paper.get("arxiv_abstract") or paper.get("abstract") or ""
     result = dict(
-        title=paper["title"],
-        abstract=abstract,
-        source="abstract",
+        title=paper["title"], abstract=abstract, source="abstract", blocks=[],
         url=paper["links"].get("arxiv") or paper["links"].get("doi") or paper["links"].get("oa", ""),
     )
     match = re.fullmatch(r"https://arxiv\.org/abs/(\d{4}\.\d{4,5}(?:v\d+)?)", result["url"])
@@ -84,32 +155,26 @@ def source_for(paper, full):
                 article = BeautifulSoup(bytes(data), "html.parser").select_one("article.ltx_document")
                 if not article:
                     continue
-                for elem in article.select("nav,script,style,.ltx_bibliography,.ltx_page_footer"):
-                    elem.decompose()
-                body = article.get_text(" ", strip=True)
+                title = article.select_one("h1")
+                if title and not match_title(title.get_text(" ", strip=True), paper["title"]):
+                    continue
+                blocks = html_blocks(article)
             elif shutil.which("pdftotext") and data.startswith(b"%PDF"):
                 with tempfile.TemporaryDirectory() as tmp:
                     path = Path(tmp) / "paper.pdf"
                     path.write_bytes(data)
                     body = subprocess.run(
-                        ["pdftotext", str(path), "-"],
-                        capture_output=True,
-                        timeout=45,
-                        check=True,
+                        ["pdftotext", "-layout", str(path), "-"],
+                        capture_output=True, timeout=45, check=True,
                     ).stdout.decode(errors="replace")
+                blocks = [dict(id=f"page={n}", text=page.strip())
+                          for n, page in enumerate(body.split("\f"), 1) if page.strip()]
             else:
                 continue
-            body = " ".join(body.split())
-            if len(body) < 1800:
+            if sum(len(b["text"]) for b in blocks) < 1800:
                 continue
-            if len(body) > 55000:
-                body = body[:36000] + "\n[excerpt omitted]\n" + body[-19000:]
-            return dict(result, source="fulltext", url=url, excerpts=body)
-        except (
-            requests.RequestException,
-            ValueError,
-            OSError,
-            subprocess.SubprocessError,
-        ):
+            selected, partial = passages(blocks, budget)
+            return dict(result, source="excerpts" if partial else "fulltext", url=url, blocks=selected)
+        except (requests.RequestException, ValueError, OSError, subprocess.SubprocessError):
             continue
     return result

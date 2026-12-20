@@ -19,6 +19,8 @@ async function start() {
       ["meta", "lens", "points", "today"].map((k) => store.get(k + ".json")),
     );
     const points = rows(columns, lens.themes);
+    const indices = new Map(lens.anchors.map((a, i) => [a.key, i]));
+    for (const p of points) p.anchor = indices.get(today.comparisons?.[p.id]) ?? p.anchor;
     mount({
       meta,
       lens,
@@ -152,7 +154,7 @@ function mount(model) {
   scope.append(status, ring);
   toolbar.append(scope, controls);
   app.replaceChildren(chips, toolbar, grid, foot, dialog);
-  const open = details(dialog, store, model, L, lang);
+  const open = details(dialog, store, model, state, L, lang);
   const renderPanel = sidePanel(panel, store, model, state, L, lang, selectWork, open);
   const map = field(view, model, state, L, store, selectWork, open);
   const mapTools = el("div", "hl-map-tools"),

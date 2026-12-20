@@ -54,10 +54,10 @@ Field vocabulary: 迁移学习, 多源数据, 域泛化, 分布漂移, 分布外
 | Field | Limit |
 |---|---|
 | `why_zh` | One sentence, at most 60 characters |
-| Each card field in `zh` | At most 120 characters |
+| Deep reading in `zh` | Aim for 32 characters for the headline, 88 for the brief, and 165 each for other paragraphs |
 | `name_zh` | A noun phrase of at most 12 characters |
 | `description_zh` | At most 60 characters |
-| `brief_zh` | 3–5 sentences |
+| Daily brief | One stand-alone two-sentence item per new reading |
 
 ## 8. Examples
 

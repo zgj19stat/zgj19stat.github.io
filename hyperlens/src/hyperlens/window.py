@@ -212,7 +212,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
                 research.setdefault("history", {})[start] = dict(end=end, rows=coverage["rows"], warnings=report["warnings"])
             write_json(tmp / "research.json", research)
         build(tmp / "site", cfg, themes, anchors, materialize(papers, notes, cfg, thresholds),
-              field_start, field_end, primary["observed_at"], report, notes["briefs"].get(field_end), research, encoder.directory.parent if research.get("directions") else None)
+              field_start, field_end, primary["observed_at"], report, research, encoder.directory.parent if research.get("directions") else None)
         check = validate(tmp / "site", minimum)
         path = snapshots / (end + "-" + uuid4().hex[:12])
         os.rename(tmp, path)

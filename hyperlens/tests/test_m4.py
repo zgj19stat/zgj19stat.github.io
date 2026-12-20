@@ -1,6 +1,16 @@
 import pytest
 from hyperlens.enrich import materialize, valid_result
-from hyperlens.llm import base
+from hyperlens.llm import base, reading
+
+
+def example_card(anchor):
+    fields = {k: "Evidence for " + anchor for k in base.FIELDS}
+    return dict(
+        en=fields, zh=fields.copy(),
+        references={k: ["abstract"] for k in ("method", "results", "limitations")},
+        chart=dict(unit="none", en="", zh="", rows=[]),
+        models_used=[], code_url="", data_urls=[],
+    )
 
 
 def test_response_rejects_duplicate_ids_and_invented_sources():
@@ -20,23 +30,25 @@ def test_response_rejects_duplicate_ids_and_invented_sources():
     base.check(value, schema["judge"])
     with pytest.raises(ValueError, match="IDs"):
         valid_result("judge", value, {"papers": [{"id": "a"}]})
-    fields = dict.fromkeys([*base.FIELDS, "read_first"], "Discussion")
-    card = dict(
-        en=fields,
-        zh=fields,
-        source=dict.fromkeys(base.FIELDS, "fulltext"),
-        models_used=[],
-        code_url="",
-        data_urls=[],
-    )
-    with pytest.raises(ValueError, match="abstract only"):
-        valid_result("card", card, {"paper": {"source": "abstract", "abstract": "summary"}})
-    with pytest.raises(ValueError, match="unsupported"):
-        valid_result(
-            "brief",
-            {"sentences": [dict(ids=["b"], en="B", zh="乙")]},
-            {"papers": [{"id": "a"}]},
-        )
+    card = example_card("WHOA")
+    base.check(card, schema["card"])
+    payload = dict(paper=dict(source="abstract", abstract="Summary"), anchor=dict(key="WHOA"))
+    valid_result("card", card, payload)
+    card["references"]["results"] = ["S5.T2"]
+    with pytest.raises(ValueError, match="unknown evidence"):
+        valid_result("card", card, payload)
+    card["references"]["results"] = ["abstract"]
+    card["code_url"] = "https://example.org/invented"
+    with pytest.raises(ValueError, match="Unsupported resource"):
+        valid_result("card", card, payload)
+    card["code_url"] = ""
+    card["zh"]["brief"] = "No comparison"
+    with pytest.raises(ValueError, match="Missing anchor"):
+        valid_result("card", card, payload)
+    card["zh"]["brief"] = "WHOA"
+    payload["paper"]["source"] = "fulltext"
+    with pytest.raises(ValueError, match="No body evidence"):
+        valid_result("card", card, payload)
 
 
 def test_relevance_grades_only_apply_to_matching_evidence():
@@ -115,7 +127,7 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
         dict(thresholds=thresholds),
     )
     monkeypatch.setattr(
-        sources, "source_for", lambda p, full: dict(source="abstract", url="", abstract=p["abstract"])
+        sources, "source_for", lambda p, full, **kw: dict(source="abstract", url="", abstract=p["abstract"], title=p["title"])
     )
     calls = []
     routes = []
@@ -146,29 +158,63 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
         if task == "card" and calls.count("card") == 1:
             return {}
         if task == "card":
-            fields = dict.fromkeys([*base.FIELDS, "read_first"], "Reading note")
-            return dict(
-                en=fields,
-                zh=fields,
-                source=dict.fromkeys(base.FIELDS, "abstract"),
-                models_used=[],
-                code_url="",
-                data_urls=[],
-            )
-        return dict(sentences=[dict(ids=[payload["papers"][0]["id"]], en="New paper.", zh="新论文。")])
+            assert payload["anchor"]["abstract"] == "Fixture anchor evidence"
+            assert payload["paper"]["abstract"] == "Fixture evidence"
+            return example_card(payload["anchor"]["key"])
+        pytest.fail("Unexpected separate brief call")
 
     checkpoint = tmp_path / "resume.json"
     enrich(root, store, "codex", runner=worker, checkpoint=checkpoint)
     assert json.loads((store / "site/meta.json").read_bytes())["counts"]["cards"] == 1
+    assert len(json.loads((store / "site/today.json").read_bytes())["sentences"]) == 1
     enrich(root, store, "codex", runner=worker, checkpoint=checkpoint)
     assert json.loads((store / "site/meta.json").read_bytes())["counts"]["cards"] == 2
+    index = json.loads((store / "site/today.json").read_bytes())
+    assert len(index["sentences"]) == 2
+    assert set(index["groups"]) == {anchors[0]["key"]}
+    assert all(anchors[0]["key"] in s["zh"] for s in index["sentences"])
     before = calls.copy()
     enrich(root, store, "codex", runner=worker, checkpoint=checkpoint)
-    assert calls == before and calls.count("judge") == 1 and calls.count("brief") == 1
+    assert calls == before and calls.count("judge") == 1 and calls.count("brief") == 0
     notes = load_notes(store)
     assert notes == json.loads(checkpoint.read_bytes())
+    assert all(reading.current(v) and v["core_since"] == "2026-12-08" for v in notes["papers"].values())
+    from hyperlens.build import validate
+    index["sentences"].pop()
+    write_json(store / "site/today.json", index)
+    with pytest.raises(ValueError, match="stale daily"):
+        validate(store / "site", 1)
     assert routes[:2] == [("gpt-6.2-sol", "xhigh"), ("default", "xhigh")]
     assert {p["assessment"]["model"] for p in notes["papers"].values()} == {"default"}
+
+
+    # Next collection discovers a much older paper today. Only the new identity needs a call.
+    for record in papers:
+        record["new"] = False
+    admission = dict(next(p for p in papers if p["score"]["included"]),
+                     id="doi:10.1/late", title="A newly indexed paper", embedding="late",
+                     date="2026-11-29", new=True)
+    papers.append(admission)
+    write_json(store / "state/records.json", papers)
+    meta = json.loads((store / "site/meta.json").read_bytes())
+    meta["window"].update(start="2026-11-29", end="2026-12-09")
+    write_json(store / "site/meta.json", meta)
+    enrich(root, store, "codex", runner=worker)
+    assert calls[len(before):] == ["judge", "card"]
+    index = json.loads((store / "site/today.json").read_bytes())
+    assert [s["ids"] for s in index["sentences"]] == [[admission["id"]]]
+    assert json.loads((store / "site/meta.json").read_bytes())["counts"]["cards"] == 3
+    assert load_notes(store)["papers"][admission["id"]]["core_since"] == "2026-12-09"
+
+    # The two earlier admissions expire on the following week's boundary.
+    meta["window"]["end"] = "2026-12-15"
+    admission["new"] = False
+    write_json(store / "state/records.json", papers)
+    write_json(store / "site/meta.json", meta)
+    enrich(root, store, "codex", runner=worker)
+    assert calls[len(before):] == ["judge", "card"]
+    assert json.loads((store / "site/meta.json").read_bytes())["counts"]["cards"] == 1
+    assert json.loads((store / "site/today.json").read_bytes())["sentences"] == []
 
 
 def test_optional_claude_requires_structured_output(monkeypatch):
@@ -240,6 +286,9 @@ def test_reading_guides_expire_after_seven_days(tmp_path):
     core = {"judge": {"grade": 3, "core_basis": "method"}, "assessment": {"basis": "abstract"}}
     assert eligible_for_guide(recent, core, cutoff)
     assert not eligible_for_guide(old, core, cutoff)
+    late = dict(core, core_since="2026-12-08", card={"en": {"read_first": "Introduction"}})
+    assert eligible_for_guide(old, late, "2026-12-08")
+    assert not eligible_for_guide(old, late, "2026-12-09")
     assert not eligible_for_guide(recent, {"judge": {"grade": 3}}, cutoff)
     assert not eligible_for_guide(recent, {"judge": {"grade": 2}}, cutoff)
     assert not eligible_for_guide(recent, {**core, "assessment": {"basis": "title"}}, cutoff)
@@ -263,3 +312,71 @@ def test_reading_guides_expire_after_seven_days(tmp_path):
     for paper, expected in ((old, None), (recent, recent["card"])):
         record = read(site / "papers" / (shard(paper["id"]) + ".json"))[paper["id"]]
         assert record["card"] == expected
+
+
+def test_extraction_preserves_middle_evidence_and_math():
+    from bs4 import BeautifulSoup
+    from hyperlens.llm.sources import html_blocks, passages
+
+    html = """<article><h1>Paper</h1>
+    <section id="S1">Introduction {}
+    <section id="S1.SS1">Method <math alttext="n^2">nsquared</math></section></section>
+    <section id="S2">Results<figure id="S2.T1"><table><tr><td>Group A</td><td>45</td></tr>
+    <tr><td>Group B</td><td>80</td></tr></table></figure></section>
+    <section id="S3">Limitations {}</section>
+    <section id="Bib" class="ltx_bibliography">References</section></article>""".format("a" * 5000, "b" * 5000)
+    blocks = html_blocks(BeautifulSoup(html, "html.parser").article)
+    short, partial = passages(blocks, 2400)
+    assert partial and [b["id"] for b in short] == ["front", "S1", "S1.SS1", "S2", "S2.T1", "S3"]
+    assert "n^2" in short[2]["text"] and "nsquared" not in short[2]["text"]
+    assert "Group A" in short[4]["text"] and "80" in short[4]["text"]
+    assert passages(blocks, 30000) == (blocks, False)
+
+
+def test_chart_requires_comparable_values_in_one_cited_block():
+    data = dict(blocks=[dict(id="S2.T1", rows=[["Group A", "45"], ["Group B", "80"]], text="Group A | 45 | \n Group B | 80 |"),
+                        dict(id="S3", text="Group C | 20")])
+    chart = dict(zh="分组", en="Groups", unit="percent", rows=[
+        dict(label="Group A", value="45"), dict(label="Group B", value="80")])
+    assert reading.supported_chart(chart, ["S2.T1"], data)
+    assert not reading.supported_chart(chart, ["S3"], data)
+    assert not reading.table_matches(chart["rows"], [["Group A", "80"], ["Group B", "45"]])
+    assert not reading.table_matches(chart["rows"], [["Group A (DF)", "45"], ["Group B", "80"]])
+    assert not reading.table_matches(chart["rows"], [["Group A", "12 ± 45"], ["Group B", "80"]])
+    assert reading.table_matches(chart["rows"], [["Group A", "Group B"], ["45", "80"]])
+    chart["rows"][1] = dict(label="Group C", value="20")
+    assert not reading.supported_chart(chart, ["S2.T1", "S3"], data)
+    for value in ("8", "-5", "180", "80.9", "4x"):
+        chart["rows"][1] = dict(label="Group B", value=value)
+        assert not reading.supported_chart(chart, ["S2.T1"], data)
+
+
+def test_pdf_fallback_keeps_page_anchors(monkeypatch):
+    from types import SimpleNamespace
+    from hyperlens.llm import sources
+
+    class Response:
+        def __init__(self, url):
+            self.url = url
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def raise_for_status(self):
+            pass
+
+        def iter_content(self, size):
+            yield b"%PDF" if "/pdf/" in self.url else b"Missing"
+
+    monkeypatch.setattr(sources.requests, "get", lambda url, **kw: Response(url))
+    monkeypatch.setattr(sources.shutil, "which", lambda cmd: cmd)
+    monkeypatch.setattr(sources.subprocess, "run", lambda *a, **kw: SimpleNamespace(
+        stdout=b"Methods " * 300 + b"\f\fResults " + b"Conclusions " * 200))
+    p = dict(title="Test", links={"arxiv": "https://arxiv.org/abs/2612.12345"})
+    src = sources.source_for(p, True)
+    assert src["source"] == "fulltext" and "/pdf/" in src["url"]
+    assert [b["id"] for b in src["blocks"]] == ["page=1", "page=3"]
+    assert sources.source_for(p, True, budget=1000)["source"] == "excerpts"

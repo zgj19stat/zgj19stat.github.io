@@ -110,7 +110,7 @@ def refresh(root: Path, data: Path, cfg, *, until=None):
                 scratch,
                 "codex",
                 assessment_ids={p["id"] for p in sample},
-                limits={"card": 0, "brief": 0},
+                limits={"card": 0},
                 checkpoint=checkpoint,
             )
         evaluated.update(
