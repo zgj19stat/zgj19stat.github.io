@@ -1,13 +1,17 @@
-"""Read a paper from its canonical arXiv identifier. Never persist source full text."""
+"""Read verified public sources. Never persist source full text."""
 
 import re
 import shutil
 import subprocess
-import tempfile
-from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
+
+from ..catalog import normalized
+from ..resolve import match_title
+from .open_access import download, public_documents
+
+ARXIV = re.compile(r"https://arxiv\.org/abs/(\d{4}\.\d{4,5}(?:v\d+)?)")
 
 
 def available_abstract(paper):
@@ -33,14 +37,16 @@ def available_abstract(paper):
                 return abstract
         except (requests.RequestException, ValueError, KeyError):
             continue
-    return preprint_abstract(paper)
+    return preprint(paper)[1]
 
 
-def preprint_abstract(paper):
+def preprint(paper):
     """Accept a title-search hit only when its title and an author match the paper."""
     from xml.etree import ElementTree
-    from ..resolve import NS, match_title, same_name
+    from ..resolve import NS, same_name
 
+    if not paper.get("authors"):
+        return "", ""
     try:
         reply = requests.get(
             "https://export.arxiv.org/api/query",
@@ -53,10 +59,12 @@ def preprint_abstract(paper):
                 continue
             authors = [a.text or "" for a in entry.findall("a:author/a:name", NS)]
             if any(same_name(a, b["name"]) for a in authors for b in paper["authors"]):
-                return " ".join(entry.findtext("a:summary", "", NS).split())
+                url = entry.findtext("a:id", "", NS).replace("http://arxiv.org/", "https://arxiv.org/")
+                if ARXIV.fullmatch(url):
+                    return url, " ".join(entry.findtext("a:summary", "", NS).split())
     except (requests.RequestException, ElementTree.ParseError):
         pass
-    return ""
+    return "", ""
 
 
 def html_blocks(article):
@@ -124,57 +132,81 @@ def passages(blocks, budget):
             continue
         body = block["text"]
         if size < len(body):
-            split = 2 * size // 3
-            body = body[:split] + " […] " + body[split-size:]
+            keep = size - len(" […] ")
+            split = 2 * keep // 3
+            body = body[:split] + " […] " + body[split-keep:] if keep > 0 else body[:size]
         result.append(dict(block, text=body))
     return result, True
 
 
-def source_for(paper, full, *, budget=115000):
-    from ..resolve import match_title
+def pdf_blocks(data, paper):
+    """Preserve physical page numbers even with blank pages or a separate cover."""
+    if not shutil.which("pdftotext") or not data.startswith(b"%PDF-"):
+        return []
+    try:
+        body = subprocess.run(
+            ["pdftotext", "-layout", "-", "-"], input=data,
+            capture_output=True, timeout=45, check=True,
+        ).stdout.decode(errors="replace")
+    except (OSError, subprocess.SubprocessError):
+        return []
+    pages = body.split("\f")
+    front = normalized(" ".join(pages[:3])[:7000])
+    title = normalized(paper["title"]).replace(" ", "")
+    if not title or title not in front.replace(" ", ""):
+        return []
+    names = [normalized(a["name"]).split() for a in paper.get("authors", []) if a.get("name")]
+    tokens = set(re.sub(r"\d+", " ", front).split())
+    if names and not any(parts and parts[-1] in tokens for parts in names):
+        return []
+    if (re.search(r"\b(supplementary (material|information)|supporting information|poster)\b",
+                  front[:130]) or len(" ".join(pages[1:]).strip()) < 1000):
+        return []
+    return [dict(id=f"page={n}", text=page.strip())
+            for n, page in enumerate(pages, 1) if page.strip()]
 
+
+def arxiv_sources(paper, identifier):
+    for fmt in ("html", "pdf"):
+        url = f"https://arxiv.org/{fmt}/{identifier}"
+        _, data = download(url)
+        if not data:
+            continue
+        if fmt == "html":
+            article = BeautifulSoup(data, "html.parser").select_one("article.ltx_document")
+            if not article:
+                continue
+            title = article.select_one("h1")
+            if not title or not match_title(title.get_text(" ", strip=True), paper["title"]):
+                continue
+            yield url, html_blocks(article)
+        else:
+            yield url, pdf_blocks(data, paper)
+
+
+def candidates(paper):
+    links = paper["links"]
+    match = ARXIV.fullmatch(links.get("arxiv", ""))
+    if match:
+        yield from arxiv_sources(paper, match[1])
+    if links.get("oa") or links.get("doi", "").startswith(("https://doi.org/", "https://proceedings.mlr.press/")):
+        for url, data, article in public_documents(paper):
+            yield url, html_blocks(article) if article else pdf_blocks(data, paper)
+    if not match and paper.get("authors"):
+        url, _ = preprint(paper)
+        if url:
+            yield from arxiv_sources(paper, ARXIV.fullmatch(url)[1])
+
+
+def source_for(paper, full, *, budget=200000):
     abstract = paper.get("arxiv_abstract") or paper.get("abstract") or ""
     result = dict(
         title=paper["title"], abstract=abstract, source="abstract", blocks=[],
         url=paper["links"].get("arxiv") or paper["links"].get("doi") or paper["links"].get("oa", ""),
     )
-    match = re.fullmatch(r"https://arxiv\.org/abs/(\d{4}\.\d{4,5}(?:v\d+)?)", result["url"])
-    if not full or not match:
-        return result
-    for fmt in ("html", "pdf"):
-        url = f"https://arxiv.org/{fmt}/{match[1]}"
-        try:
-            with requests.get(url, stream=True, timeout=(6, 30)) as response:
-                response.raise_for_status()
-                data = bytearray()
-                for block in response.iter_content(65536):
-                    data.extend(block)
-                    if len(data) > 24_000_000:
-                        raise ValueError("Source exceeds extraction budget")
-            if fmt == "html":
-                article = BeautifulSoup(bytes(data), "html.parser").select_one("article.ltx_document")
-                if not article:
-                    continue
-                title = article.select_one("h1")
-                if title and not match_title(title.get_text(" ", strip=True), paper["title"]):
-                    continue
-                blocks = html_blocks(article)
-            elif shutil.which("pdftotext") and data.startswith(b"%PDF"):
-                with tempfile.TemporaryDirectory() as tmp:
-                    path = Path(tmp) / "paper.pdf"
-                    path.write_bytes(data)
-                    body = subprocess.run(
-                        ["pdftotext", "-layout", str(path), "-"],
-                        capture_output=True, timeout=45, check=True,
-                    ).stdout.decode(errors="replace")
-                blocks = [dict(id=f"page={n}", text=page.strip())
-                          for n, page in enumerate(body.split("\f"), 1) if page.strip()]
-            else:
-                continue
-            if sum(len(b["text"]) for b in blocks) < 1800:
-                continue
-            selected, partial = passages(blocks, budget)
-            return dict(result, source="excerpts" if partial else "fulltext", url=url, blocks=selected)
-        except (requests.RequestException, ValueError, OSError, subprocess.SubprocessError):
-            continue
+    if full:
+        for url, blocks in candidates(paper):
+            if sum(len(b["text"]) for b in blocks) >= 1800:
+                selected, partial = passages(blocks, budget)
+                return dict(result, source="excerpts" if partial else "fulltext", url=url, blocks=selected)
     return result

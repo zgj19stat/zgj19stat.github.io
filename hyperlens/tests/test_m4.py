@@ -158,6 +158,7 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
         if task == "card" and calls.count("card") == 1:
             return {}
         if task == "card":
+            assert payload["focus"] == {"basis": "method", "reason": "The methods overlap."}
             assert payload["anchor"]["abstract"] == "Fixture anchor evidence"
             assert payload["paper"]["abstract"] == "Fixture evidence"
             return example_card(payload["anchor"]["key"])
@@ -215,6 +216,40 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
     assert calls[len(before):] == ["judge", "card"]
     assert json.loads((store / "site/meta.json").read_bytes())["counts"]["cards"] == 1
     assert json.loads((store / "site/today.json").read_bytes())["sentences"] == []
+
+    # A public copy appears on the last day. Failed generation keeps the earlier reading.
+    uid = admission["id"]
+    saved = load_notes(store)["papers"][uid]
+    assert saved["fulltext_checked"] == "2026-12-15"
+    assert saved["card"]["basis"] == "abstract"
+    # Simulate upgrading a worker which has never tried the DOI route.
+    ledger = load_notes(store)
+    del ledger["papers"][uid]["fulltext_checked"]
+    write_json(store / "state/enrichment.json", ledger)
+    fetches = []
+
+    def fetch(p, full, **kwargs):
+        fetches.append(p["title"])
+        return dict(title=p["title"], source="fulltext", abstract=p["abstract"],
+                    blocks=[dict(id="page=7", text="Observed result")], url="https://example.org/work.pdf")
+
+    def upgrade(backend, task, prompt, schema, model, effort):
+        assert task == "card"
+        payload = json.loads(prompt.split("\nINPUT\n")[-1])
+        assert payload["paper"]["title"] == admission["title"]
+        result = example_card(payload["anchor"]["key"])
+        result["references"] = {k: ["page=7"] for k in result["references"]}
+        return result
+
+    monkeypatch.setattr(sources, "source_for", fetch)
+    enrich(root, store, "codex", runner=lambda *args: {})
+    assert load_notes(store)["papers"][uid]["card"] == saved["card"]
+    enrich(root, store, "codex", runner=upgrade)
+    improved = load_notes(store)["papers"][uid]
+    assert improved["card"]["basis"] == "fulltext" and improved["judge"] == saved["judge"]
+    fetches.clear()
+    enrich(root, store, "codex", runner=upgrade)
+    assert not fetches
 
 
 def test_optional_claude_requires_structured_output(monkeypatch):
@@ -355,26 +390,10 @@ def test_pdf_fallback_keeps_page_anchors(monkeypatch):
     from types import SimpleNamespace
     from hyperlens.llm import sources
 
-    class Response:
-        def __init__(self, url):
-            self.url = url
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *args):
-            return False
-
-        def raise_for_status(self):
-            pass
-
-        def iter_content(self, size):
-            yield b"%PDF" if "/pdf/" in self.url else b"Missing"
-
-    monkeypatch.setattr(sources.requests, "get", lambda url, **kw: Response(url))
+    monkeypatch.setattr(sources, "download", lambda url: (url, b"%PDF-1.5" if "/pdf/" in url else b"Missing"))
     monkeypatch.setattr(sources.shutil, "which", lambda cmd: cmd)
     monkeypatch.setattr(sources.subprocess, "run", lambda *a, **kw: SimpleNamespace(
-        stdout=b"Methods " * 300 + b"\f\fResults " + b"Conclusions " * 200))
+        stdout=b"Test\n" + b"Methods " * 300 + b"\f\fResults " + b"Conclusions " * 200))
     p = dict(title="Test", links={"arxiv": "https://arxiv.org/abs/2612.12345"})
     src = sources.source_for(p, True)
     assert src["source"] == "fulltext" and "/pdf/" in src["url"]
