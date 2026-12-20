@@ -546,21 +546,6 @@
 #hyperlens .hl-controls [hidden] {
   display: none;
 }
-#hyperlens .hl-digest {
-  margin: 0.6rem 0;
-}
-#hyperlens .hl-digest summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-#hyperlens .hl-digest p {
-  margin: 0.65rem 0 0;
-}
-#hyperlens .hl-digest .hl-more {
-  display: inline;
-  padding: 0;
-  font-size: 0.7rem;
-}
 @media (max-width: 650px) {
   #hyperlens .hl-toolbar {
     flex-wrap: wrap;
@@ -600,4 +585,189 @@
   margin-left: 1px;
   color: #24588a;
   font-weight: 700;
+}
+
+/* Reading briefs and the evidence cited in a bilingual analysis. */
+#hyperlens .hl-readings h3 {
+  margin: 0.1rem 0 0.35rem;
+  font-size: 0.87rem;
+}
+#hyperlens .hl-reading-link {
+  padding: 0.7rem 0.45rem;
+  line-height: 1.55;
+}
+#hyperlens .hl-reading-link + .hl-reading-link {
+  border-top: 1px solid var(--line);
+}
+#hyperlens .hl-reading-byline,
+#hyperlens .hl-block-heading,
+#hyperlens .hl-reading-top,
+#hyperlens .hl-reading-nav,
+#hyperlens .hl-sources {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+#hyperlens .hl-reading-byline,
+#hyperlens .hl-reading-top,
+#hyperlens .hl-block-heading {
+  justify-content: space-between;
+}
+#hyperlens .hl-reading-byline strong,
+#hyperlens .hl-reading-date {
+  color: var(--accent);
+  font-size: 0.76rem;
+}
+#hyperlens .hl-reading-link .hl-paper-title {
+  margin: 0.2rem 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+#hyperlens .hl-brief {
+  font-size: 0.84rem;
+  line-height: 1.65;
+  margin: 0.3rem 0;
+}
+#hyperlens .hl-deep {
+  width: min(800px, 95vw);
+  height: fit-content;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+#hyperlens .hl-deep .hl-dialog-body {
+  padding: 1.35rem clamp(1rem, 4vw, 2.6rem) 1.6rem;
+}
+#hyperlens .hl-deep .hl-close {
+  position: sticky;
+  z-index: 1;
+  float: right;
+  margin: 0.6rem 0.55rem 0 -3rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  text-align: center;
+  border: 1px solid var(--line);
+}
+#hyperlens .hl-reading-top {
+  margin: 0 2rem 0.8rem 0;
+}
+#hyperlens .hl-reading-nav {
+  font-variant-numeric: tabular-nums;
+  gap: 0.5rem;
+}
+#hyperlens .hl-reading-nav button {
+  padding: 0.22rem 0.55rem;
+  font-size: 1rem;
+}
+#hyperlens .hl-abstract-only {
+  color: #8a4d12;
+}
+#hyperlens .hl-deep h2 {
+  margin: 0 0 0.5rem;
+  font-size: clamp(1.25rem, 2.1vw, 1.7rem);
+  line-height: 1.38;
+}
+#hyperlens .hl-deep p {
+  font-size: 0.97rem;
+  line-height: 1.78;
+}
+#hyperlens .hl-deep .hl-byline,
+#hyperlens .hl-deep .hl-meta,
+#hyperlens .hl-original {
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#hyperlens .hl-original {
+  font-style: italic;
+}
+#hyperlens .hl-deep .hl-link {
+  color: var(--accent);
+  text-decoration-color: #afcbd0;
+  text-underline-offset: 0.18em;
+}
+#hyperlens .hl-deep .hl-lead {
+  margin: 1.1rem 0;
+  font-size: 1.03rem;
+}
+#hyperlens .hl-comparison {
+  border-left: 3px solid #218478;
+  background: #edf7f5;
+  padding: 0.85rem 1.1rem;
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+#hyperlens .hl-comparison h3,
+#hyperlens .hl-block-heading h3 {
+  margin: 0;
+  color: #12695d;
+  font-size: 1rem;
+}
+#hyperlens .hl-comparison p {
+  margin: 0.35rem 0 0.45rem;
+}
+#hyperlens .hl-reading-block {
+  margin: 1.35rem 0;
+}
+#hyperlens .hl-block-heading {
+  margin-bottom: 0.35rem;
+}
+#hyperlens .hl-block-heading h3 {
+  color: var(--ink);
+}
+#hyperlens .hl-figure {
+  display: block;
+  margin: 0.8rem 0;
+  padding: 0.95rem 1rem 0.8rem;
+  background: #f4f7fa;
+  border-radius: 0.5rem;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+#hyperlens .hl-figure figcaption {
+  color: var(--muted);
+  line-height: 1.55;
+  font-size: inherit;
+  margin: 0 0 0.7rem;
+}
+#hyperlens .hl-result-row {
+  display: grid;
+  grid-template-columns: min(30%, 8rem) minmax(0, 1fr) max(5rem, 15%);
+  gap: 0.5rem;
+  align-items: center;
+  overflow-wrap: anywhere;
+  margin: 0.4rem 0;
+}
+#hyperlens .hl-result-row strong {
+  text-align: right;
+}
+#hyperlens .hl-result-track,
+#hyperlens .hl-result-track span {
+  background: #e0e8f0;
+  display: block;
+  height: 0.58rem;
+  border-radius: 0 4px 4px 0;
+}
+#hyperlens .hl-result-track span {
+  background: #347f86;
+}
+#hyperlens .hl-original-abstract {
+  margin: 0.9rem 0;
+  font-size: 0.91rem;
+}
+@media (max-width: 480px) {
+  #hyperlens .hl-reading-top {
+    margin-right: 2.2rem;
+  }
+  #hyperlens .hl-reading-nav button {
+    padding: 0.25rem 0.45rem;
+  }
+  #hyperlens .hl-reading-nav {
+    gap: 0.3rem;
+  }
+  #hyperlens .hl-result-row {
+    grid-template-columns: 31% 1fr 3.8rem;
+  }
 }

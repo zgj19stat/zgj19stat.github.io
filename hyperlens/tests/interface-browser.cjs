@@ -67,6 +67,27 @@ async function audit(page, state) {
         assert.equal(await relevance.inputValue(), "0", "the first view must be core-only");
         const coreCount = pts.ring.filter((ring) => ring === 0).length;
         assert.ok((await page.locator(".hl-status").innerText()).endsWith(paperCount(coreCount, lang)));
+        const readings = page.locator(".hl-reading-link");
+        const ids = await readings.evaluateAll((links) => links.map((a) => a.dataset.paper));
+        if (ids.length) {
+          assert.equal(new Set(ids).size, ids.length);
+          for (const id of ids) {
+            assert.equal(await page.locator(".hl-paper").evaluateAll(
+              (links, k) => links.filter((a) => a.dataset.paper === k).length, id), 1);
+          }
+          await readings.first().click();
+          const deep = page.locator("dialog[open].hl-deep");
+          await deep.locator(".hl-comparison").waitFor();
+          assert.equal(await deep.locator(".hl-reading-block").count(), 4);
+          assert.doesNotMatch(await deep.innerText(), /Where to start|建议先读/);
+          assert.ok(await deep.evaluate((d) => d.scrollWidth <= d.clientWidth));
+          if (ids.length > 1) {
+            await deep.locator(".hl-reading-nav button").last().click();
+            await deep.locator(".hl-reading-nav span", { hasText: "2 / " }).waitFor();
+          }
+          await deep.locator(".hl-close").click();
+          await audit(page, "reading navigation");
+        }
         if (output && width === 1360)
           await page.screenshot({ fullPage: true, path: path.join(output, "m2-" + lang + ".png") });
         await relevance.selectOption("2");

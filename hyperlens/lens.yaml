@@ -157,22 +157,26 @@ geometry:   # world units; the front end scales to the viewport
   theme_centre_radius: 128
   anchor_spacing: 29
 
+# Public preprints for comparison when Research links only to the published article.
+reading_preprints:
+  STSA: "2506.01327"
+
 llm:
   backends:
     claude_code:
       enabled: true
       where: github_actions            # optional: runs only if the secret CLAUDE_CODE_OAUTH_TOKEN exists;
                                        # then right after the daily collection
-      models: {judge: haiku, card: sonnet, name: sonnet, brief: sonnet}   # every task writes en and zh text
-      daily_calls: {judge: 0, card: 15, name: 0, brief: 1}
+      models: {judge: haiku, card: sonnet, name: sonnet}   # every task writes en and zh text
+      daily_calls: {judge: 0, card: 15, name: 0}
     codex:
       enabled: true                    # owner's decision 2026-12-09: once a day
       where: owner_computer            # ChatGPT sign-in stays on that machine
       run_at: "11:47"                  # local time (UTC+8); launchd / Task Scheduler / systemd timer, catches up after sleep
-      models: {judge: gpt-6.2-sol, card: gpt-6.2-sol, name: default, brief: gpt-6.2-sol}
+      models: {judge: gpt-6.2-sol, card: gpt-6.2-sol, name: default}
       reasoning_effort: xhigh
       judge_workers: 3
-      daily_calls: {judge: null, card: null, name: 0, brief: 1}
+      daily_calls: {judge: null, card: null, name: 0}
       poll_minutes: 15                 # Check for a new published collection between daily runs.
   judge_batch_size: 12
   prompt_version: 1

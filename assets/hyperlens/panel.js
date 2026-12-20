@@ -1,6 +1,7 @@
 import { el, prose, button, download } from "./ui.js";
 import { matches, bibtex, safeUrl } from "./data.js";
 import { dateLabel } from "./i18n.js";
+import { readings, readingBody, readingList } from "./reading.js";
 import { typeset } from "./typeset.js";
 
 function link(label, url) {
@@ -19,7 +20,7 @@ function stats(parent, labels, values) {
   if (box.childElementCount) parent.append(box);
 }
 
-export function details(dialog, store, model, L, lang) {
+export function details(dialog, store, model, state, L, lang) {
   const body = el("div", "hl-dialog-body");
   const close = button("×", () => dialog.close(), "hl-close");
   close.setAttribute("aria-label", L.close);
@@ -38,6 +39,7 @@ export function details(dialog, store, model, L, lang) {
   });
   return async function open(id) {
     const version = ++serial;
+    dialog.scrollTop = 0;
     body.replaceChildren(prose("h2", "", L.loading));
     body.firstChild.id = "hl-paper-title";
     if (!dialog.open) dialog.showModal();
@@ -45,6 +47,8 @@ export function details(dialog, store, model, L, lang) {
       const p = await store.paper(id);
       if (version !== serial || !dialog.open) return;
       const pt = model.byId.get(id);
+      const deep = p.card?.version === 2;
+      dialog.classList.toggle("hl-deep", deep);
       const title = prose("h2", "", p.title);
       title.id = "hl-paper-title";
       body.replaceChildren(
@@ -61,7 +65,9 @@ export function details(dialog, store, model, L, lang) {
         if (!text) return;
         body.append(prose("h3", "", header), prose("p", "", text));
       };
-      if (p.judgement) {
+      if (deep) {
+        readingBody(body, p, readings(model.points, state), open, L, lang);
+      } else if (p.judgement) {
         const why =
           p.judgement["why_" + lang] || (p.judgement.why_en && "EN · " + p.judgement.why_en);
         if (p.assessment?.basis === "title") body.append(prose("p", "hl-meta", L.titleAssessment));
@@ -84,6 +90,15 @@ export function details(dialog, store, model, L, lang) {
           seen.add(url);
         }
       }
+      if (deep) {
+        for (const [label, u] of [[L.code, p.card.code_url], ...p.card.data_urls.map((u) => [L.data, u])]) {
+          const url = safeUrl(u);
+          if (url && !seen.has(url)) {
+            links.append(link(label, url));
+            seen.add(url);
+          }
+        }
+      }
       body.append(links);
       section(
         L.themeFilter,
@@ -101,7 +116,7 @@ export function details(dialog, store, model, L, lang) {
         ),
       );
       body.append(similarity);
-      if (p.card) {
+      if (p.card && !deep) {
         const card = p.card[lang] || p.card.en;
         if (card) {
           body.append(prose("h3", "", L.guideTitle));
@@ -123,7 +138,12 @@ export function details(dialog, store, model, L, lang) {
           if (resources.childElementCount) body.append(resources);
         }
       }
-      if (p.abstract_source === "arXiv") section(L.abstract, p.abstract);
+      if (deep && p.abstract) {
+        const abstract = el("details", "hl-original-abstract");
+        abstract.append(el("summary", "", L.abstract), prose("p", "", p.abstract));
+        abstract.ontoggle = () => typeset(abstract);
+        body.append(abstract);
+      } else if (p.abstract_source === "arXiv") section(L.abstract, p.abstract);
       for (const c of p.contexts || [])
         section(L.evidence, typeof c === "string" ? c : c.sentence || c.text);
       const citation = bibtex(p),
@@ -279,47 +299,26 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         );
         counters.append(newButton, thisMonth);
         panel.append(counters);
-        const brief = today["brief_" + lang] || (today.brief_en && "EN · " + today.brief_en);
-        if (brief && state.month === state.latest && !state.selected.length) {
-          const sentences = (today.sentences || []).filter((s) => s.ids.every((id) => ids.has(id)));
-          if (sentences.length) {
-            const digest = el("details", "hl-digest");
-            digest.append(el("summary", "", L.digest));
-            digest.ontoggle = () => typeset(digest);
-            for (const s of sentences) {
-              const line = prose("p", "", s[lang]);
-              digest.append(line);
-              for (const id of s.ids) {
-                const ref = button(L.open, () => open(id), "hl-more");
-                ref.dataset.paper = id;
-                digest.append(ref);
-              }
-            }
-            panel.append(digest);
-          } else if (!today.sentences?.length && state.maxRing === 2) {
-            panel.append(prose("p", "", brief));
-          }
-        }
+        const guides = readings(visible, state);
+        const shown = new Set();
         const jobs = [];
-        const guides = visible
-          .filter((p) => p.flags & 16)
-          .sort((a, b) => a.ring - b.ring || b.time - a.time);
         if (guides.length) {
-          const group = el("section", "hl-group");
-          group.append(prose("h3", "", L.dailyGuides));
-          panel.append(group);
-          jobs.push(
-            paperList(
-              group,
-              guides.map((p) => p.id),
-              3,
-              version,
-            ),
-          );
+          const papers = await Promise.all(guides.map((p) => store.paper(p.id)));
+          if (version !== serial) return;
+          const deep = papers.filter((p) => p.card?.version === 2);
+          readingList(panel, deep, today, L, lang, open);
+          const legacy = papers.filter((p) => p.card && p.card.version !== 2);
+          if (legacy.length) {
+            const group = el("section", "hl-group");
+            group.append(prose("h3", "", L.legacyGuides));
+            panel.append(group);
+            jobs.push(paperList(group, legacy.map((p) => p.id), 3, version));
+          }
+          for (const p of papers) if (p.card) shown.add(p.id);
         }
         for (const a of lens.anchors) {
           const group = (today.groups[a.key] || [])
-            .filter((id) => ids.has(id))
+            .filter((id) => ids.has(id) && !shown.has(id))
             .sort((a, b) => byId.get(a).ring - byId.get(b).ring);
           if (!group.length) continue;
           const section = el("section", "hl-group");
@@ -329,7 +328,7 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
           panel.append(section);
           jobs.push(paperList(section, group, 1, version));
         }
-        if (!jobs.length) panel.append(prose("p", "hl-empty", L.noNew));
+        if (!jobs.length && !shown.size) panel.append(prose("p", "hl-empty", L.noNew));
         await Promise.all(jobs);
       } else if (state.tab === "fronts") {
         const payload = await store.get("fronts.json");

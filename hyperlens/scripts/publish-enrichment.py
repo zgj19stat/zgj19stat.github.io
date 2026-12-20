@@ -29,6 +29,7 @@ sys.path.insert(0, str(root / "src"))
 from hyperlens.build import guide_cutoff
 from hyperlens.enrich import eligible_for_guide, enrich, load_notes, rebuild
 from hyperlens.transport import save
+from hyperlens.llm import reading
 
 repo = "zgj19stat/zgj19stat.github.io"
 state = Path(os.environ.get("HYPERLENS_WORKER_STATE", Path.home() / ".local/state/hyperlens"))
@@ -65,8 +66,11 @@ def combine(data, added, version):
             and (item.get("assessment") or {}).get("basis") == "abstract"
         ):
             current["papers"][key] = {**old, **item}
-        elif item.get("card") and not old.get("card") and item["judge"] == old["judge"]:
-            old["card"] = item["card"]
+        elif item["judge"] == old["judge"]:
+            if reading.current(item) and not reading.current(old):
+                old["card"] = item["card"]
+            if item.get("core_since") and not old.get("core_since"):
+                old["core_since"] = item["core_since"]
     for day, per_backend in added.get("calls", {}).items():
         for backend, counts in per_backend.items():
             record = current["calls"].setdefault(day, {}).setdefault(backend, {})
@@ -91,7 +95,8 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             ["gh", "api", f"repos/{repo}/git/ref/heads/hyperlens-data", "--jq", ".object.sha"],
             text=True,
         ).strip()
-        if remote == prior["revision"] and time.time() < prior["check_after"]:
+        if (remote == prior["revision"] and prior.get("reading_version") == reading.VERSION
+                and time.time() < prior["check_after"]):
             print("No new collection and no assessment retry due.", flush=True)
             sys.exit(0)
     data = args.checkout or Path(tmp) / "data"
@@ -132,7 +137,7 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         notes = combine(data, json.loads(cache.read_bytes()), version)
         save(ledger, json.dumps(notes, ensure_ascii=False).encode())
     try:
-        limits = {"card": 0, "brief": 0} if args.assess_only else None
+        limits = {"card": 0} if args.assess_only else None
         enrich(root, data, args.backend, checkpoint=cache, limits=limits)
     finally:
         if ledger.exists():
@@ -237,4 +242,4 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         )
         delay = 3600 if pending else 86400
         revision = sha if tree != git(data, "rev-parse", base + "^{tree}") else base
-        save(cursor, json.dumps(dict(revision=revision, check_after=time.time() + delay)).encode())
+        save(cursor, json.dumps(dict(revision=revision, reading_version=reading.VERSION, check_after=time.time() + delay)).encode())

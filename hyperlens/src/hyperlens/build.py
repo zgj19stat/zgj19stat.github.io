@@ -10,6 +10,7 @@ from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
 from .embed import REVISION
+from .llm import reading
 from .collect.identity import alias, arxiv_month
 from .place import layout, position
 
@@ -61,7 +62,10 @@ def feed(path, cfg, label, entries, now, zh):
         tag(item, "title", p["title"])
         tag(item, "link", href=url)
         if p.get("judgement"):
-            tag(item, "summary", p["judgement"]["why_zh" if zh else "why_en"])
+            card = p.get("card") or {}
+            summary = (card["zh" if zh else "en"]["brief"] if card.get("version") == reading.VERSION
+                       else p["judgement"]["why_zh" if zh else "why_en"])
+            tag(item, "summary", summary)
         tag(item, "updated", now)
         tag(item, "published", p["date"] + "T00:00:00Z")
     path.parent.mkdir(exist_ok=True, parents=True)
@@ -73,13 +77,13 @@ def guide_cutoff(end):
 
 
 def build(
-    site, cfg, themes, anchors, papers, start, end, now, report, brief=None, research=None, vectors=None
+    site, cfg, themes, anchors, papers, start, end, now, report, research=None, vectors=None
 ):
     from .research import assign_directions, fronts, month as month_index, people
 
     cutoff = guide_cutoff(end)
     selected = [
-        dict(p, card=None) if p.get("card") and p["date"] < cutoff else p
+        dict(p, card=None) if p.get("card") and reading.admission(p) < cutoff else p
         for p in papers
         if p["score"]["included"]
     ]
@@ -109,6 +113,9 @@ def build(
     )
     points = {c: [] for c in COLUMNS + RANK_COLUMNS + ["day"]}
     by_shard, beam, citing, new = (defaultdict(list) for _ in range(4))
+    # Keep the cosine ordering in the geometry. Use the assessed match in the reading lists.
+    anchor_keys = {a["key"] for a in anchors}
+    comparisons = {}
     for p in selected:
         s, key = p["score"], p["id"]
         nearest = s["closest"]
@@ -166,6 +173,9 @@ def build(
         )
         by_shard[shard(key)].append(detail)
         ak = anchors[a1]["key"]
+        match = (p.get("judgement") or {}).get("closest_anchor")
+        if s["ring"] == 0 and match in anchor_keys:
+            ak = comparisons[key] = match
         beam[ak].append(p)
         for k in p["cites_anchors"]:
             citing[k].append(key)
@@ -185,13 +195,17 @@ def build(
         key=lambda p: (p["date"], p["id"]),
         reverse=True,
     )
-    sentences = (brief or {}).get("sentences", [])
-    new_ids = {uid for group in new.values() for uid in group}
-    sentences = [s for s in sentences if set(s["ids"]) <= new_ids]
+    # Derive the digest on each rebuild so partial runs and retries never freeze an old brief.
+    sentences = [
+        dict(ids=[p["id"]], en=p["card"]["en"]["brief"], zh=p["card"]["zh"]["brief"])
+        for p in recent if (p.get("card") or {}).get("version") == reading.VERSION
+    ]
     write_json(
         site / "today.json",
         dict(
             groups=dict(new),
+            comparisons=comparisons,
+            reading_version=reading.VERSION,
             sentences=sentences,
             brief_en=" ".join(s["en"] for s in sentences) or None,
             brief_zh="".join(s["zh"] for s in sentences) or None,
@@ -209,7 +223,7 @@ def build(
         )
         for a in anchors:
             key = a["key"]
-            entries = [p for p in recent if anchors[p["score"]["closest"][0]["index"]]["key"] == key]
+            entries = [p for p in recent if comparisons.get(p["id"], anchors[p["score"]["closest"][0]["index"]]["key"]) == key]
             feed(site / "feeds" / (key + suffix), cfg, key, entries, now, zh)
     for a in anchors:
         key = a["key"]
@@ -366,10 +380,24 @@ def validate(site, minimum=0):
         and 0 <= counts["title_only"] <= counts["screened"] <= counts["screening_pool"]
     ):
         raise ValueError("Inconsistent screening coverage")
-    groups = read("today.json")["groups"]
+    today = read("today.json")
+    groups = today["groups"]
     new_ids = {k for i, k in enumerate(ids) if pts["flags"][i] & 2}
     if {k for v in groups.values() for k in v} != new_ids or meta["counts"]["new"] != len(new_ids):
         raise ValueError("Inconsistent discovery counts")
+    if today.get("reading_version") == reading.VERSION:
+        expected = []
+        for uid in sorted(ids, key=lambda k: (articles[k]["date"], k), reverse=True):
+            p = articles[uid]
+            card = p.get("card") or {}
+            if card.get("version") != reading.VERSION:
+                continue
+            if not reading.current(dict(card=card, judge=p["judgement"])) or today["comparisons"].get(uid) != card["anchor"]:
+                raise ValueError("Reading comparison mismatch")
+            if uid in new_ids:
+                expected.append(dict(ids=[uid], en=card["en"]["brief"], zh=card["zh"]["brief"]))
+        if today["sentences"] != expected:
+            raise ValueError("Incomplete or stale daily reading brief")
     for a in anchors:
         key = a["key"]
         if read("works/" + key + ".json")["key"] != key:
