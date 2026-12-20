@@ -57,6 +57,24 @@ export function details(dialog, store, model, L, lang) {
           [p.venue, dateLabel(p.date, L), L.rings[pt.ring]].filter(Boolean).join(" · "),
         ),
       );
+      const section = (header, text) => {
+        if (!text) return;
+        body.append(prose("h3", "", header), prose("p", "", text));
+      };
+      if (p.judgement) {
+        const why =
+          p.judgement["why_" + lang] || (p.judgement.why_en && "EN · " + p.judgement.why_en);
+        if (p.assessment?.basis === "title") body.append(prose("p", "hl-meta", L.titleAssessment));
+        const work = model.lens.anchors.find((a) => a.key === p.judgement.closest_anchor);
+        section(L.relatedTo + " · " + (work?.short || p.judgement.closest_anchor), why);
+        body.append(
+          prose(
+            "p",
+            "hl-meta",
+            L.grade + " " + p.judgement.grade + "/3 · " + L.relation[p.judgement.relation],
+          ),
+        );
+      } else body.append(prose("p", "hl-meta", L.pending));
       const links = el("div", "hl-links"),
         seen = new Set();
       for (const [key, label] of Object.entries(L.linkLabels)) {
@@ -67,33 +85,22 @@ export function details(dialog, store, model, L, lang) {
         }
       }
       body.append(links);
-      const section = (header, text) => {
-        if (!text) return;
-        body.append(prose("h3", "", header), prose("p", "", text));
-      };
       section(
         L.themeFilter,
         p.themes.map((id) => model.lens.themes.find((t) => t.id === id).name).join(" · "),
       );
-      section(
-        L.closestWorks,
-        p.closest
-          .map((c) => model.lens.anchors[c.index].short + " (" + c.cosine.toFixed(2) + ")")
-          .join(" · "),
+      const similarity = el("details", "hl-similarity");
+      similarity.append(
+        el("summary", "", L.closestWorks),
+        prose("p", "hl-meta", L.similarityHelp),
+        prose(
+          "p", "",
+          p.closest
+            .map((c) => model.lens.anchors[c.index].short + " (" + c.cosine.toFixed(2) + ")")
+            .join(" · "),
+        ),
       );
-      if (p.judgement) {
-        const why =
-          p.judgement["why_" + lang] || (p.judgement.why_en && "EN · " + p.judgement.why_en);
-        if (p.assessment?.basis === "title") body.append(prose("p", "hl-meta", L.titleAssessment));
-        section(L.relatedTo + " · " + p.judgement.closest_anchor, why);
-        body.append(
-          prose(
-            "p",
-            "hl-meta",
-            L.grade + " " + p.judgement.grade + "/3 · " + L.relation[p.judgement.relation],
-          ),
-        );
-      } else body.append(prose("p", "hl-meta", L.pending));
+      body.append(similarity);
       if (p.card) {
         const card = p.card[lang] || p.card.en;
         if (card) {
@@ -274,7 +281,7 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
         panel.append(counters);
         const brief = today["brief_" + lang] || (today.brief_en && "EN · " + today.brief_en);
         if (brief && state.month === state.latest && !state.selected.length) {
-          const sentences = today.sentences || [];
+          const sentences = (today.sentences || []).filter((s) => s.ids.every((id) => ids.has(id)));
           if (sentences.length) {
             const digest = el("details", "hl-digest");
             digest.append(el("summary", "", L.digest));
@@ -282,14 +289,16 @@ export function sidePanel(panel, store, model, state, L, lang, onWork, open) {
             for (const s of sentences) {
               const line = prose("p", "", s[lang]);
               digest.append(line);
-              for (const id of s.ids.filter((id) => byId.has(id))) {
+              for (const id of s.ids) {
                 const ref = button(L.open, () => open(id), "hl-more");
                 ref.dataset.paper = id;
                 digest.append(ref);
               }
             }
             panel.append(digest);
-          } else panel.append(prose("p", "", brief));
+          } else if (!today.sentences?.length && state.maxRing === 2) {
+            panel.append(prose("p", "", brief));
+          }
         }
         const jobs = [];
         const guides = visible

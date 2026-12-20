@@ -59,6 +59,12 @@ def combine(data, added, version):
             and (item.get("assessment") or {}).get("basis") == "abstract"
         ):
             current["papers"][key] = item
+        elif (
+            "core_basis" not in old["judge"]
+            and "core_basis" in item["judge"]
+            and (item.get("assessment") or {}).get("basis") == "abstract"
+        ):
+            current["papers"][key] = {**old, **item}
         elif item.get("card") and not old.get("card") and item["judge"] == old["judge"]:
             old["card"] = item["card"]
     for day, per_backend in added.get("calls", {}).items():

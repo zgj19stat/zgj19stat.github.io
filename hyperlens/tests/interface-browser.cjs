@@ -5,6 +5,9 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const base = process.argv[2] || "http://127.0.0.1:4000";
 const output = process.argv[3];
+const paperCount = (count, lang) => lang === "en"
+  ? `${count.toLocaleString("en")} ${count === 1 ? "paper" : "papers"}`
+  : `${count} 篇论文`;
 async function settled(page) {
   await page.locator('.hl-panel[aria-busy="false"]').waitFor();
   await page.evaluate(() => document.fonts.ready);
@@ -60,8 +63,13 @@ async function audit(page, state) {
         assert.equal(await page.locator("[data-theme]").count(), lens.themes.length);
         assert.equal(await page.locator(".hl-map").isVisible(), width >= 900);
         assert.equal(await page.locator('[data-tab="people"]').count(), 0);
+        const relevance = page.locator(".hl-ring-filter select");
+        assert.equal(await relevance.inputValue(), "0", "the first view must be core-only");
+        const coreCount = pts.ring.filter((ring) => ring === 0).length;
+        assert.ok((await page.locator(".hl-status").innerText()).endsWith(paperCount(coreCount, lang)));
         if (output && width === 1360)
           await page.screenshot({ fullPage: true, path: path.join(output, "m2-" + lang + ".png") });
+        await relevance.selectOption("2");
         for (let n = 0; n <= 2; n++) {
           if (n)
             await page
@@ -77,7 +85,7 @@ async function audit(page, state) {
             Array.from({ length: n }, (_, i) => i).every((i) => mask & (1 << i)),
           ).length;
           assert.ok(
-            (await page.locator(".hl-status").innerText()).includes(String(expected)),
+            (await page.locator(".hl-status").innerText()).endsWith(paperCount(expected, lang)),
             lang + " count",
           );
         }
@@ -138,6 +146,14 @@ async function audit(page, state) {
         }
         await page.locator(".hl-paper").first().click();
         await page.locator(".hl-dialog[open] .hl-dialog-body .hl-links").first().waitFor();
+        const dialogBody = page.locator(".hl-dialog-body");
+        if (await dialogBody.getByRole("heading", { name: /Why this paper is related|为什么相关/ }).count()) {
+          assert.match(await dialogBody.locator("h3").first().innerText(), /Why this paper is related|为什么相关/);
+        }
+        const similarity = dialogBody.locator(".hl-similarity");
+        assert.equal(await similarity.getAttribute("open"), null);
+        await similarity.locator("summary").click();
+        assert.match(await similarity.locator("p").last().innerText(), /\(0\.\d{2}\)/);
         await audit(page, "list modal");
         count++;
         const download = page.waitForEvent("download");

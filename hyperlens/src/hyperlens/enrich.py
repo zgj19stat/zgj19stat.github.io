@@ -21,11 +21,19 @@ from .daily import read
 from .llm import base
 from .transport import save
 
-JUDGE = """Judge relevance to the owner's works, not research quality. Grade 3 same problem or method,
-2 closely related in method or application, 1 broadly in scope, 0 outside. Explicitly distinguish shared
-subject matter from actual methodological overlap. Assign one result per requested ID. A relation
-is conceptual, not evidence of citation. Give one concrete comparison in <=30 English words and
-<=60 Chinese characters. Use only listed theme IDs and anchor keys; grade 0 may have no themes."""
+JUDGE = """Judge relevance to the owner's works, not research quality. Compare each paper's
+main contribution with one named work. Award grade 3 only when both abstracts support a
+specific overlap that would make a direct comparison informative: essentially the same
+research question under comparable settings (research_question), the same distinctive
+method or mechanism (method), or an evaluation of the same concrete capability or failure
+mode under comparable conditions (evaluation). Set core_basis to that overlap for grade 3,
+and to none for all other grades. Shared terminology, application area, a generic technique,
+or a citation alone is insufficient. If either abstract lacks evidence, do not award grade 3.
+Use grade 2 for substantive adjacent work, 1 for broad thematic overlap, and 0 for out of scope.
+In the explanations, give a concrete overlap and the main difference where the abstracts
+support one. Use <=30 English words and <=60 Chinese characters. A relation is conceptual,
+not evidence of citation. Return one result per requested ID; use only listed theme IDs and
+anchor keys. Grade 0 may have no themes."""
 CARD = """Write a reading guide in English and idiomatic Chinese. Explain the question, setting,
 method, evaluation, findings and limitations. State only what the supplied source supports.
 Use evidence labels for every field. Identify one specific place to start reading, by section name,
@@ -47,6 +55,14 @@ def load_notes(store):
     return read(path) if path.is_file() else dict(papers={}, calls={}, cache={}, briefs={})
 
 
+def has_core_evidence(judgement, assessment):
+    return (
+        judgement.get("grade") == 3
+        and judgement.get("core_basis") in base.CORE_BASES
+        and (assessment or {}).get("basis") == "abstract"
+    )
+
+
 def materialize(papers, notes, cfg, thresholds=None):
     """Use original scores as the baseline; retain all candidates for future rescoring."""
     out = []
@@ -59,39 +75,41 @@ def materialize(papers, notes, cfg, thresholds=None):
         and entry.get("version") == cfg["llm"]["prompt_version"]
         and entry.get("embedding") == p.get("embedding")
     }
-    grade3 = [
+    core_cosines = [
         p["score"]["closest"][0]["cosine"]
         for p in papers
-        if current.get(p["id"], {}).get("judge", {}).get("grade") == 3
-        and (current[p["id"]].get("assessment") or {}).get("basis") != "title"
+        if (entry := current.get(p["id"]))
+        and has_core_evidence(entry["judge"], entry.get("assessment"))
     ]
-    upper = float(np.quantile(grade3, 0.95)) if len(grade3) >= 30 else None
+    upper = float(np.quantile(core_cosines, 0.95)) if len(core_cosines) >= 30 else None
     lower = min(thresholds.values()) if thresholds else None
     for p in papers:
         score = dict(p["score"])
-        linked = bool(p["cites_anchors"] or p["cited_by_anchors"])
         if upper is not None and lower is not None and upper > lower:
             depth = max(0.0, min(1.0, (upper - score["closest"][0]["cosine"]) / (upper - lower)))
-            score["depth"] = min(depth, math.nextafter(cuts[0], 0)) if linked else depth
+            score["depth"] = depth
             score["ring"] = sum(score["depth"] >= cut for cut in cuts)
         entry = current.get(p["id"])
+        title_only = entry and (entry.get("assessment") or {}).get("basis") == "title"
+        if (not entry or title_only) and score["ring"] == 0:
+            score.update(ring=1, depth=cuts[0])
         if not entry:
             out.append(dict(p, score=score))
             continue
         j = entry["judge"]
-        if (entry.get("assessment") or {}).get("basis") == "title":
-            # Preserve geometry until the abstract can confirm this provisional assessment.
+        if title_only:
+            # Keep provisional papers eligible while an abstract is unavailable.
             out.append(dict(p, score=score, judgement=j, assessment=entry["assessment"]))
             continue
         grade = j["grade"]
         score["included"] = grade > 0
         if score["included"]:
-            ring = 0 if linked else 3 - grade
+            ring = 0 if has_core_evidence(j, entry.get("assessment")) else max(1, 3 - grade)
             bounds = [0, *cuts, 1]
             lo, hi = bounds[ring : ring + 2]
             depth = min(score["depth"], math.nextafter(hi, 0) if ring < 2 else hi)
             score.update(ring=ring, depth=max(lo, depth), themes=j["themes"] or score["themes"])
-        card = entry.get("card")
+        card = entry.get("card") if score["ring"] == 0 else None
         if card:
             card = dict(card)
             for lang in ("en", "zh"):
@@ -114,10 +132,14 @@ def valid_result(task, value, payload):
         actual = [p["id"] for p in value["items"]]
         if set(actual) != expected or len(actual) != len(expected):
             raise ValueError("Judgement IDs differ")
+        paper_abstracts = {p["id"]: p.get("abstract") for p in payload["papers"]}
+        work_abstracts = {a["key"]: a.get("abstract") for a in payload.get("works", [])}
         for j in value["items"]:
             if (
                 len(set(j["themes"])) != len(j["themes"])
                 or (j["grade"] and not j["themes"])
+                or (j["grade"] == 3) != (j["core_basis"] != "none")
+                or (j["grade"] == 3 and not (paper_abstracts[j["id"]] and work_abstracts.get(j["closest_anchor"])))
                 or not j["why_en"].strip()
                 or not j["why_zh"].strip()
                 or len(j["why_zh"]) > 60
@@ -153,8 +175,7 @@ def eligible_for_guide(paper, entry, cutoff):
     return (
         paper["date"] >= cutoff
         and not entry.get("card")
-        and entry.get("judge", {}).get("grade") == 3
-        and (entry.get("assessment") or {}).get("basis") != "title"
+        and has_core_evidence(entry.get("judge", {}), entry.get("assessment"))
     )
 
 
@@ -321,6 +342,10 @@ def enrich(
             for p in group
             if not notes["papers"][p["id"]].get("judge")
             or (notes["papers"][p["id"]].get("assessment") or {}).get("basis") == "title"
+            or (
+                notes["papers"][p["id"]]["judge"].get("grade") == 3
+                and "core_basis" not in notes["papers"][p["id"]]["judge"]
+            )
         ]
         size = cfg["llm"]["judge_batch_size"]
 
@@ -403,7 +428,10 @@ def enrich(
             list(pool.map(write_guide, guides))
 
     fresh = [
-        p for p in selected if p["new"] and p["date"] >= cutoff and notes["papers"][p["id"]].get("card")
+        p for p in selected
+        if p["new"] and p["date"] >= cutoff
+        and (entry := notes["papers"][p["id"]]).get("card")
+        and has_core_evidence(entry["judge"], entry.get("assessment"))
     ][:8]
     if fresh and end not in notes["briefs"]:
         brief, _ = call(

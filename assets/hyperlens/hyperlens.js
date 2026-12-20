@@ -44,7 +44,7 @@ function mount(model) {
     latest,
     tab: "today",
     work: null,
-    maxRing: 2,
+    maxRing: 0,
   };
   const intro = root.querySelector("[data-intro]");
   intro.dataset.type = "";
@@ -116,7 +116,7 @@ function mount(model) {
     "",
     [
       L.updated(dateLabel(meta.updated_at, L)),
-      L.count(meta.counts.field),
+      L.catalogCount(meta.counts.field),
       meta.counts.screened == null
         ? L.judged(meta.counts.judged)
         : L.screened(meta.counts.screened, meta.counts.screening_pool),
@@ -138,7 +138,7 @@ function mount(model) {
   const ring = el("label", "hl-ring-filter");
   const filter = el("select");
   ring.append(el("span", "", L.ringFilter), filter);
-  for (const value of [2, 0, 1]) {
+  for (const value of [0, 1, 2]) {
     const option = el("option", "", L.ringOptions[value]);
     option.value = value;
     filter.append(option);
