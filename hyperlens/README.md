@@ -149,11 +149,15 @@ harvests with successful live deployments complete the M3 acceptance check.
 Each paper has a SPECTER score. The footer shows how many eligible papers received an AI assessment,
 including papers subsequently judged out of scope. Every eligible paper enters the
 assessment queue. Papers without an accessible abstract receive a provisional,
-title-only assessment and keep their previous placement until an abstract is available. Grades 1–3 update the ring, grade 0 removes the candidate from the display,
-and an included paper with a verified direct citation stays in the core. The closest
-SPECTER work and the work named by the reader are displayed separately.
+title-only assessment and remain available outside the core. The core requires an
+abstract-backed grade 3 assessment with a concrete shared research question, method
+or evaluation. Grade 2 places a paper in the near ring, grade 1 in the outer ring,
+and grade 0 removes it from the display. Verified citations are recorded separately.
+Older grade-3 assessments are queued for a stricter review. The map opens on the
+core ring. Paper details show the AI's comparison first and place cosine scores
+in an expandable section.
 
-New guides are written for grade-3 papers from the latest seven days in the
+New guides are written for core papers from the latest seven days in the
 collection. The public snapshot expires older guides based on the paper date.
 Each guide contains a bilingual comparison with a personal work, a reading
 suggestion and six short fields with evidence labels. The worker reads arXiv HTML

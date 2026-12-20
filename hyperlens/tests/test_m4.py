@@ -14,6 +14,7 @@ def test_response_rejects_duplicate_ids_and_invented_sources():
         why_en="Both study coordination.",
         why_zh="都研究协作。",
         contribution="method",
+        core_basis="none",
     )
     value = dict(items=[j, j])
     base.check(value, schema["judge"])
@@ -52,14 +53,33 @@ def test_relevance_grades_only_apply_to_matching_evidence():
     p = {
         "id": "a",
         "embedding": "v",
-        "score": {"included": True, "depth": 0.05, "ring": 0, "themes": ["mas"]},
+        "score": {
+            "included": True,
+            "depth": 0.05,
+            "ring": 0,
+            "themes": ["mas"],
+            "closest": [{"index": 0, "cosine": 0.89}],
+        },
         "cites_anchors": [],
         "cited_by_anchors": [],
     }
     assert materialize([p], notes, cfg)[0]["score"]["ring"] == 1
     assert p["score"]["ring"] == 0
     assert materialize([dict(p, embedding="new")], notes, cfg)[0].get("judgement") is None
-    assert materialize([dict(p, cites_anchors=["WHOA"])], notes, cfg)[0]["score"]["ring"] == 0
+    linked = dict(p, cites_anchors=["WHOA"])
+    assert materialize([linked], notes, cfg)[0]["score"]["ring"] == 1
+    assert materialize([linked], {"papers": {}}, cfg)[0]["score"]["ring"] == 1
+    entry = notes["papers"]["a"]
+    entry["judge"]["grade"] = 3
+    assert materialize([linked], notes, cfg)[0]["score"]["ring"] == 1
+    entry["judge"]["core_basis"] = "method"
+    entry["assessment"] = {"basis": "title"}
+    assert materialize([linked], notes, cfg)[0]["score"]["ring"] == 1
+    entry["assessment"] = {"basis": "abstract"}
+    assert materialize([linked], notes, cfg)[0]["score"]["ring"] == 0
+    assert materialize([p], notes, cfg)[0]["score"]["ring"] == 0
+    entry["judge"].update(grade=1, core_basis="none")
+    assert materialize([linked], notes, cfg)[0]["score"]["ring"] == 2
     notes["papers"]["a"]["judge"]["grade"] = 0
     assert not materialize([p], notes, cfg)[0]["score"]["included"]
 
@@ -73,6 +93,8 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
     from test_m1 import fixture, ROOT
 
     cfg, themes, anchors, papers, thresholds = fixture()
+    for anchor in anchors:
+        anchor["abstract"] = "Fixture anchor evidence"
     root, store = tmp_path / "hyperlens", tmp_path / "stage"
     (root / "docs/prompts").mkdir(parents=True)
     for name in ("lens.yaml", "docs/prompts/style-zh.md"):
@@ -114,6 +136,7 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
                         themes=[next(iter(themes))],
                         relation="complements",
                         contribution="method",
+                        core_basis="method",
                         why_en="The methods overlap.",
                         why_zh="方法相近。",
                     )
@@ -214,10 +237,12 @@ def test_reading_guides_expire_after_seven_days(tmp_path):
     recent["date"] = "2026-12-02"
     cutoff = guide_cutoff("2026-12-08")
     assert cutoff == recent["date"]
-    assert eligible_for_guide(recent, {"judge": {"grade": 3}}, cutoff)
-    assert not eligible_for_guide(old, {"judge": {"grade": 3}}, cutoff)
+    core = {"judge": {"grade": 3, "core_basis": "method"}, "assessment": {"basis": "abstract"}}
+    assert eligible_for_guide(recent, core, cutoff)
+    assert not eligible_for_guide(old, core, cutoff)
+    assert not eligible_for_guide(recent, {"judge": {"grade": 3}}, cutoff)
     assert not eligible_for_guide(recent, {"judge": {"grade": 2}}, cutoff)
-    assert not eligible_for_guide(recent, {"judge": {"grade": 3}, "assessment": {"basis": "title"}}, cutoff)
+    assert not eligible_for_guide(recent, {**core, "assessment": {"basis": "title"}}, cutoff)
     for p in (old, recent):
         p["judgement"] = {"grade": 3, "why_en": "Related work.", "why_zh": "相关工作。"}
         p["card"] = {"en": {"read_first": "Introduction"}}

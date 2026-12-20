@@ -321,9 +321,7 @@ export function field(view, model, state, strings, store, onWork, onPaper) {
     try {
       const d = await store.paper(p.id);
       if (serial !== tipSerial) return;
-      const closest = d.closest[0];
       const info = [
-        anchors[p.anchor].short + " · " + strings.cosine + " " + closest.cosine.toFixed(2),
         strings.rings[p.ring],
         dateLabel(d.date, strings),
         strings.relation[d.judgement?.relation] || strings.pending,

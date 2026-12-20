@@ -19,6 +19,7 @@ def codex_binary():
 TEXT = {"type": "string"}
 FIELDS = ("problem", "setting", "method", "evaluation", "results", "limitations")
 RELATIONS = ["extends", "competes", "complements", "applies", "none"]
+CORE_BASES = ("research_question", "method", "evaluation")
 CONTRIBUTIONS = [
     "theory",
     "method",
@@ -57,6 +58,7 @@ def schemas(themes, anchors):
         why_en=TEXT,
         why_zh=TEXT,
         contribution=choice(CONTRIBUTIONS),
+        core_basis=choice((*CORE_BASES, "none")),
     )
     prose = obj(**dict.fromkeys(FIELDS, TEXT), read_first=TEXT)
     return dict(

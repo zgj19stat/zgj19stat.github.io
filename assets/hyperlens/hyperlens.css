@@ -501,6 +501,13 @@
 #hyperlens .hl-dialog p {
   font-size: 0.91rem;
 }
+#hyperlens .hl-similarity {
+  margin: 0.95rem 0;
+  font-size: 0.91rem;
+}
+#hyperlens .hl-similarity > p {
+  margin: 0.35rem 0;
+}
 #hyperlens .hl-close {
   position: absolute;
   right: 9px;
