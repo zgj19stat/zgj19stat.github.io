@@ -87,8 +87,21 @@ for page in (en, zh):
 for key in ("data-work-id", "data-hyperedge-shape", "data-timeline-stem"):
     assert en.attrs(key) == zh.attrs(key), f"map geometry/metadata differs: {key}"
 entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>', p.html, re.S)
-bare = lambda entry: re.sub(r'<br\s*/?><small><a class="hyperlens-work-link"[^>]+>[^<]+</a></small>', '', entry)
+project_note = re.compile(r'<br\s*/?><small class="publication-item__project">(.*?)</small>', re.S)
+
+
+def bare(entry):
+    entry = project_note.sub('', entry)
+    return re.sub(r'<br\s*/?><small><a class="hyperlens-work-link"[^>]+>[^<]+</a></small>', '', entry)
+
+
 assert len(entries(en)) == 15 and list(map(bare, entries(en))) == list(map(bare, entries(zh)))
+atlas = '<a href="https://cscn-atlas.github.io/#map">CSCN Atlas</a>'
+for page, wording in ((en, "CSCN dataset"), (zh, "CSCN 数据集")):
+    fold, = [entry for entry in entries(page) if 'id="directed-hypergraphs"' in entry]
+    note, = project_note.findall(fold)
+    assert wording in note and atlas in note and page.html.count(atlas) == 1
+    assert fold.index(">arXiv</a>") < fold.index(atlas) < fold.index('class="hyperlens-work-link"')
 for page, prefix in [(en, "/hyperlens/"), (zh, "/cn/hyperlens/")]:
     themes = {a["data-lens-theme"]:a["href"] for a in page.attrs("data-lens-theme")}
     assert len(themes) == 6 and all(u.startswith(prefix + "#theme=") for u in themes.values())

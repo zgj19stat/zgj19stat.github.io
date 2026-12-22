@@ -290,6 +290,11 @@ works:
     title: "Directed hypergraphs: tensor representation, embedding modeling, and community detection"
     map_label: "FOLD"
     map_meta: "Under review · Aug 2026"
+    project_note_html:
+      en: >-
+        We turned the CSCN dataset into <a href="https://cscn-atlas.github.io/#map">CSCN Atlas</a>, an interactive map of coauthorship and citations.
+      zh: >-
+        我们用 CSCN 数据集做了一个交互式网站 <a href="https://cscn-atlas.github.io/#map">CSCN Atlas</a>，可以逐年回看统计学界合作与引用网络的演变。
     authors_html: >-
       <strong>Guojun Zhu</strong>, Haofei Wang, Mingyang Ren<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
     details_html: "Under review, Aug. 2026."
