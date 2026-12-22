@@ -13,9 +13,9 @@ language redirect or separate visitor counter is used.
   `_data/academic_path.yml`. Dates, links and identities are shared.
 - Talks and posters: `_data/talks.yml`. Keep historical talk titles, dates and
   events. The English list must not contain Chinese text.
-- Papers and map geometry: `_data/publications.yml` is shared unchanged by
-  both languages. Paper titles, author lists, statuses, theme labels and
-  links remain English.
+- Both languages use `_data/publications.yml` for papers and map geometry.
+  Paper titles, author lists, statuses, theme labels and links remain shared.
+  Optional project notes use the English and Chinese fields in `project_note_html`.
 - Interface copy: `_data/i18n.yml` and localized includes.
 - English CV: `files/CV.pdf`. Chinese CV: `files/CV_Chinese.pdf`. Editable
   LaTeX sources remain in the local CV project, not the public website.
@@ -42,4 +42,6 @@ Timeline switching, map interactions, and a JavaScript-disabled visit.
 The two Hyperlens pages use the `research-field` layout and share
 `/hyperlens/data/`. Keep interface text in `assets/hyperlens/i18n.js`. Paper
 titles, authors, venues and theme names use their original English wording.
+The Research map links to Hyperlens from its theme panels. Keep the paper
+list free of repeated Hyperlens links.
 The snapshot and local browser audit are described in `hyperlens/README.md`.

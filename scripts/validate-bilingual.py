@@ -5,7 +5,6 @@ from pathlib import Path
 import hashlib
 import re
 import sys
-from urllib.parse import urlsplit, unquote_plus
 
 
 class Page(HTMLParser):
@@ -90,25 +89,19 @@ entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>
 project_note = re.compile(r'<br\s*/?><small class="publication-item__project">(.*?)</small>', re.S)
 
 
-def bare(entry):
-    entry = project_note.sub('', entry)
-    return re.sub(r'<br\s*/?><small><a class="hyperlens-work-link"[^>]+>[^<]+</a></small>', '', entry)
-
-
-assert len(entries(en)) == 15 and list(map(bare, entries(en))) == list(map(bare, entries(zh)))
+assert len(entries(en)) == 15
+assert [project_note.sub('', item) for item in entries(en)] == [project_note.sub('', item) for item in entries(zh)]
 atlas = '<a href="https://cscn-atlas.github.io/#map">CSCN Atlas</a>'
 for page, wording in ((en, "CSCN dataset"), (zh, "CSCN 数据集")):
     fold, = [entry for entry in entries(page) if 'id="directed-hypergraphs"' in entry]
     note, = project_note.findall(fold)
     assert wording in note and atlas in note and page.html.count(atlas) == 1
-    assert fold.index(">arXiv</a>") < fold.index(atlas) < fold.index('class="hyperlens-work-link"')
+    assert fold.index(">arXiv</a>") < fold.index(atlas)
+    assert all('/hyperlens/#anchor=' not in item for item in entries(page))
 for page, prefix in [(en, "/hyperlens/"), (zh, "/cn/hyperlens/")]:
     themes = {a["data-lens-theme"]:a["href"] for a in page.attrs("data-lens-theme")}
     assert len(themes) == 6 and all(u.startswith(prefix + "#theme=") for u in themes.values())
     assert {u.split("=")[-1] for u in themes.values()} == {"mas","lsm","hub","generalization","transfer","multisource"}
-    anchors = [unquote_plus(urlsplit(a["href"]).fragment[7:]) for t,a in page.tags
-               if a.get("class") == "hyperlens-work-link" and a["href"].startswith(prefix+"#anchor=")]
-    assert len(set(anchors)) == 15 and "Distributed Hub" in anchors
 for path, lang in (("hyperlens", "en"), ("cn/hyperlens", "zh")):
     page = Page(root / path / "index.html")
     widget, = page.attrs("data-src")

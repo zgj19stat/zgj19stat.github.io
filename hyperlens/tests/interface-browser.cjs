@@ -216,7 +216,8 @@ async function audit(page, state) {
           );
           await page.goBack();
         }
-        await page.locator('.hyperlens-work-link[href*="Distributed"]').click();
+        assert.equal(await page.locator('.publication-item a[href*="/hyperlens/#anchor="]').count(), 0);
+        await page.goto(url + "#anchor=Distributed%20Hub");
         await settled(page);
         assert.equal(
           await page.locator(".hl-panel-title").innerText(),

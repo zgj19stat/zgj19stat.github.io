@@ -29,7 +29,6 @@
               <span class="publication-item__details">{{ work.details_html }}</span>{% for link in work.links %} [<a href="{{ link.url }}">{{ link.label }}</a>]{% endfor %}
               {% if work.award_note_html %}<br><small><em>{{ work.award_note_html }}</em></small>{% endif %}
               {% if work.project_note_html[site_lang] %}<br><small class="publication-item__project">{{ work.project_note_html[site_lang] }}</small>{% endif %}
-              <br><small><a class="hyperlens-work-link" href="{{ site.data.languages.hyperlens[site_lang] | relative_url }}#anchor={{ work.map_label | url_encode }}">{{ ui.hyperlens_work }}</a></small>
             </li>
           {% endfor %}
         </ul>
