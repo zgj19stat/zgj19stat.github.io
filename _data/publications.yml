@@ -225,6 +225,9 @@ works:
       Liyang Yang, <strong>Guojun Zhu</strong><sup class="author-note" aria-label="Corresponding author">&#42;</sup>,
       Mingyang Ren<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
     details_html: "Under review, Nov. 2026."
+    links:
+      - label: "arXiv"
+        url: "https://arxiv.org/abs/2612.40557"
     map:
       x: 642
       y: 220
