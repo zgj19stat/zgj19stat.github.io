@@ -98,6 +98,12 @@ for page, wording in ((en, "CSCN dataset"), (zh, "CSCN 数据集")):
     assert wording in note and atlas in note and page.html.count(atlas) == 1
     assert fold.index(">arXiv</a>") < fold.index(atlas)
     assert all('/hyperlens/#anchor=' not in item for item in entries(page))
+for page, label in ((en, "Play against WHOA"), (zh, "和 WHOA 比一比")):
+    whoa, = [entry for entry in entries(page) if 'id="whoa"' in entry]
+    note, = project_note.findall(whoa)
+    demo = f'<a href="https://whoa-mas.github.io/">{label}</a>'
+    assert demo in note and page.html.count('href="https://whoa-mas.github.io/"') == 1
+    assert whoa.index(">arXiv</a>") < whoa.index(demo)
 for page, prefix in [(en, "/hyperlens/"), (zh, "/cn/hyperlens/")]:
     themes = {a["data-lens-theme"]:a["href"] for a in page.attrs("data-lens-theme")}
     assert len(themes) == 6 and all(u.startswith(prefix + "#theme=") for u in themes.values())

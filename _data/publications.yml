@@ -394,6 +394,11 @@ works:
     title: "Can't Be Done or Can't Do? Attributing Abstention in Decentralized Heterogeneous Multi-Agent Systems"
     map_label: "WHOA"
     map_meta: "Manuscript · Dec 2026"
+    project_note_html:
+      en: >-
+        Is the task impossible, or is the agent stuck? <a href="https://whoa-mas.github.io/">Play against WHOA</a>.
+      zh: >-
+        任务本身无解，还是智能体没解出来？<a href="https://whoa-mas.github.io/">和 WHOA 比一比</a>。
     authors_html: >-
       <strong>Guojun Zhu</strong><sup class="author-note" aria-label="Co-first author">&#35;</sup>,
       Zhi Zhang<sup class="author-note" aria-label="Co-first author">&#35;</sup>,
