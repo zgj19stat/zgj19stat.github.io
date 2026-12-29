@@ -62,6 +62,37 @@ def test_checked_in_exemplars_refer_to_theme_members():
                 assert w["cited_by"] and set(w["cited_by"]) <= eligible
 
 
+def test_zenodo_concept_doi_resolves_to_a_matching_version(tmp_path):
+    cfg, _, anchors = load_catalog(ROOT)
+    works = {a["key"]: a for a in anchors}
+    assert set(works["CHASE"]["themes"]) == {"generalization", "evaluation"}
+    paper = works["TESSERA"]
+    assert set(paper["themes"]) == {"mas", "evaluation"}
+    record = dict(doi="10.5281/zenodo.25756305", conceptdoi="10.5281/zenodo.25756304",
+                  metadata=dict(title=paper["title"], description="<p>Agent responses.</p>"))
+
+    class Catalog:
+        def json(self, url, **params):
+            if "/authors/" in url:
+                return dict(display_name=cfg["owner"]["name"], id="A1",
+                            orcid="https://orcid.org/" + cfg["owner"]["orcid"])
+            if url.startswith("https://api.openalex.org/works"):
+                return {}
+            assert url == "https://zenodo.org/api/records/25756304"
+            return record
+
+    resolve_anchors(Catalog(), tmp_path, [paper], cfg)
+    assert paper["abstract"] == "Agent responses."
+    assert paper["abstract_source"] == "https://zenodo.org/api/records/25756304"
+    record["metadata"]["title"] = "Different paper"
+    with pytest.raises(ValueError, match="Zenodo record mismatch"):
+        resolve_anchors(Catalog(), tmp_path, [paper], cfg)
+    record["metadata"]["title"] = paper["title"]
+    record.pop("conceptdoi")
+    with pytest.raises(ValueError, match="Zenodo record mismatch"):
+        resolve_anchors(Catalog(), tmp_path, [paper], cfg)
+
+
 def test_profiles_use_orcid_and_leave_ties_unresolved():
     class Profiles:
         def json(self, url):

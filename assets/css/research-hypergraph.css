@@ -9,6 +9,7 @@
   --map-multisource: #d48600;
   --map-generalization: #6f5ac7;
   --map-agent: #c44e52;
+  --map-evaluation: #087e96;
   margin: 2.25rem 0 2.75rem;
 }
 
@@ -228,6 +229,10 @@
   fill: var(--map-agent);
 }
 
+.research-hypergraph__edge--agent-evaluation {
+  fill: var(--map-evaluation);
+}
+
 .research-hypergraph__edge-line--transfer-learning {
   stroke: var(--map-transfer);
 }
@@ -250,6 +255,10 @@
 
 .research-hypergraph__edge-line--agent {
   stroke: var(--map-agent);
+}
+
+.research-hypergraph__edge-line--agent-evaluation {
+  stroke: var(--map-evaluation);
 }
 
 .research-hypergraph__edge-hit {
@@ -406,6 +415,10 @@
   fill: var(--map-agent);
 }
 
+.research-hypergraph__edge-label--agent-evaluation {
+  fill: var(--map-evaluation);
+}
+
 .research-hypergraph__edge-label:hover,
 .research-hypergraph__edge-label:focus-visible,
 .research-hypergraph__edge-label.is-active {
@@ -559,6 +572,10 @@
 
 .research-hypergraph__theme-chip--agent {
   color: var(--map-agent);
+}
+
+.research-hypergraph__theme-chip--agent-evaluation {
+  color: var(--map-evaluation);
 }
 
 .research-hypergraph__jump {

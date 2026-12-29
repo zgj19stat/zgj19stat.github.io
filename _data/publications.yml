@@ -80,13 +80,23 @@ hyperedges:
 
   - id: agent
     title: "Multi-Agent System"
-    # Periodic cubic B-spline; controls: [[97,386],[180,373],[278,405],[383,431],[381,493],[298,501],[184,473],[100,455]].
-    path: "M 182.5 380.5 C 212.667 383.667, 245.333 394.333, 279.167 404.0 C 313.0 413.667, 348.0 422.333, 365.167 437.0 C 382.333 451.667, 381.667 472.333, 367.5 484.0 C 353.333 495.667, 325.667 498.333, 292.833 495.0 C 260.0 491.667, 222.0 482.333, 189.0 474.667 C 156.0 467.0, 128.0 461.0, 113.5 446.5 C 99.0 432.0, 98.0 409.0, 111.333 395.333 C 124.667 381.667, 152.333 377.333, 182.5 380.5 Z"
-    label_x: 159
-    label_y: 368
+    # Periodic cubic B-spline; controls: [[21,398],[104,363],[194,387],[269,440],[253,528],[168,505],[39,476]].
+    path: "M 105.167 372.833 C 134.0 371.0, 164.0 379.0, 191.5 391.833 C 219.0 404.667, 244.0 422.333, 253.833 445.833 C 263.667 469.333, 258.333 498.667, 241.5 509.5 C 224.667 520.333, 196.333 512.667, 160.667 504.0 C 125.0 495.333, 82.0 485.667, 57.5 467.833 C 33.0 450.0, 27.0 424.0, 37.833 405.167 C 48.667 386.333, 76.333 374.667, 105.167 372.833 Z"
+    label_x: 99
+    label_y: 360
     members:
       - whoa
       - agent-cue
+      - tessera
+
+  - id: agent-evaluation
+    title: "Agent Evaluation"
+    # Periodic cubic B-spline; controls: [[140,488],[202,450],[279,419],[352,372],[399,451],[348,487],[180,548]].
+    path: "M 204.5 451.167 C 227.667 439.667, 253.333 429.333, 278.333 416.333 C 303.333 403.333, 327.667 387.667, 347.667 393.0 C 367.667 398.333, 383.333 424.667, 382.667 443.833 C 382.0 463.0, 365.0 475.0, 328.5 491.167 C 292.0 507.333, 236.0 527.667, 201.333 527.833 C 166.667 528.0, 153.333 508.0, 157.0 491.667 C 160.667 475.333, 181.333 462.667, 204.5 451.167 Z"
+    label_x: 270
+    label_y: 531
+    members:
+      - tessera
       - bad-genius-harness-evolution
 
 works:
@@ -388,6 +398,39 @@ works:
       label_anchor: "middle"
       date: "Mar 2026"
 
+  - id: tessera
+    area: agent-research
+    stage: manuscript
+    title: "TESSERA: Thrifty Evaluation of Scaled-up Multi-Agent Systems via Estimated Responses of Agents"
+    map_label: "TESSERA"
+    map_meta: "Manuscript · Dec 2026"
+    project_note_html:
+      en: >-
+        In the <a href="https://kejian-zhang.github.io/tessera.html">TESSERA demo</a>, watch two coordination strategies trade places as the team grows from 64 to 256 agents.
+      zh: >-
+        在 <a href="https://kejian-zhang.github.io/tessera.html">TESSERA 互动演示</a>里，把智能体数量从 64 调到 256，看看哪种协作方式会反超。
+    authors_html: >-
+      Kejian Zhang<sup class="author-note" aria-label="Co-first author">&#35;</sup>,
+      Zhi Zhang<sup class="author-note" aria-label="Co-first author">&#35;</sup>,
+      <strong>Guojun Zhu</strong><sup class="author-note" aria-label="Co-first author">&#35;</sup>,
+      Doudou Zhou<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
+    details_html: "Manuscript, Dec. 2026."
+    links:
+      - label: "Preprint"
+        url: "https://doi.org/10.5281/zenodo.25756304"
+    map:
+      x: 215
+      y: 476
+      label_x: 215
+      label_y: 499
+      label_anchor: "middle"
+    timeline:
+      y: 212
+      label_dx: -15
+      label_y: 216
+      label_anchor: "end"
+      date: "Dec 2026"
+
   - id: whoa
     area: agent-research
     stage: manuscript
@@ -409,11 +452,11 @@ works:
       - label: "arXiv"
         url: "https://arxiv.org/abs/2612.10746"
     map:
-      x: 218
-      y: 450
-      label_x: 236
-      label_y: 454
-      label_anchor: "start"
+      x: 67
+      y: 419
+      label_x: 67
+      label_y: 443
+      label_anchor: "middle"
     timeline:
       y: 450
       label_dx: -15
@@ -460,9 +503,9 @@ works:
         url: "https://arxiv.org/abs/2609.18366"
     map:
       x: 339
-      y: 454
+      y: 443
       label_x: 339
-      label_y: 482
+      label_y: 467
       label_anchor: "middle"
     timeline:
       y: 425

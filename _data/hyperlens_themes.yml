@@ -1,6 +1,7 @@
 transfer-learning: transfer
 multi-source-data: multisource
 generalization: generalization
+agent-evaluation: evaluation
 agent: mas
 latent-space-model: lsm
 hub-community-detection: hub
