@@ -46,11 +46,16 @@ EXPECTED_HYPEREDGES = {
     "agent": {
         "whoa",
         "agent-cue",
+        "tessera",
+    },
+    "agent-evaluation": {
+        "tessera",
         "bad-genius-harness-evolution",
     },
 }
 
 EXPECTED_MAP_LABELS = {
+    "tessera": "TESSERA",
     "whoa": "WHOA",
     "ladder": "LADDER",
     "pattern-calibrated-multimodal-prediction": "MOSAIC",
@@ -69,6 +74,7 @@ EXPECTED_MAP_LABELS = {
 }
 
 EXPECTED_TIMELINE_LABELS = {
+    "tessera": ("-15", "216", "end"),
     "whoa": ("-15", "454", "end"),
     "ladder": ("0", "87", "middle"),
     "pattern-calibrated-multimodal-prediction": ("0", "414", "middle"),
@@ -246,7 +252,7 @@ def main() -> int:
     validate_contours(parser)
 
     stages = Counter(attributes.get("data-stage") for attributes in parser.paper_nodes.values())
-    require(stages == {"manuscript": 11, "publication": 4}, f"unexpected map status counts: {stages}")
+    require(stages == {"manuscript": 12, "publication": 4}, f"unexpected map status counts: {stages}")
 
     map_labels = {work_id: attributes.get("data-map-label", "") for work_id, attributes in parser.paper_nodes.items()}
     require(map_labels == EXPECTED_MAP_LABELS, f"unexpected map labels: {map_labels}")
@@ -299,6 +305,8 @@ def main() -> int:
     require("research-hypergraph__area-headings" not in html, "redundant research-area headings remain in the map")
 
     for work_id, attributes in parser.paper_nodes.items():
+        expected = {edge for edge, members in EXPECTED_HYPEREDGES.items() if work_id in members}
+        require(set(attributes["data-hyperedges"].split()) == expected, f"{work_id}: incorrect hover themes")
         require(attributes.get("data-href") == f"#{work_id}", f"map node {work_id} has an invalid target")
         require(attributes.get("role") == "link", f"map node {work_id} must expose a link role")
         require(attributes.get("tabindex") == "0", f"map node {work_id} must be keyboard-focusable")
@@ -410,7 +418,13 @@ def main() -> int:
     whoa_entry = html[whoa_start:html.index("</li>", whoa_start)]
     require('href="https://arxiv.org/abs/2612.10746"' in whoa_entry, "missing WHOA preprint link")
     require(whoa_entry.count('aria-label="Co-first author"') == 3, "incorrect WHOA author credits")
-    for work_id, stage in [("functional-latent-space-model", "publication"), ("whoa", "manuscript")]:
+    tessera_start = html.index('<li id="tessera"')
+    tessera_entry = html[tessera_start:html.index("</li>", tessera_start)]
+    require(tessera_entry.count('aria-label="Co-first author"') == 3, "incorrect TESSERA author credits")
+    require('Doudou Zhou<sup class="author-note" aria-label="Corresponding author"' in tessera_entry,
+            "missing TESSERA corresponding author")
+    for work_id, stage in [("functional-latent-space-model", "publication"), ("whoa", "manuscript"),
+                           ("tessera", "manuscript")]:
         node = parser.paper_nodes[work_id]
         require(node["data-stage"] == parser.publication_items[work_id]["data-stage"] == stage,
                 f"{work_id}: incorrect stage")
@@ -422,7 +436,7 @@ def main() -> int:
         "the map description does not match its works and themes",
     )
     require("From Jan 2025 to Dec 2026" in html, "the timeline range is not updated")
-    require(html.count('aria-label="Corresponding author"') == 19, "unexpected number of corresponding-author marks")
+    require(html.count('aria-label="Corresponding author"') == 20, "unexpected number of corresponding-author marks")
     require("research-hypergraph.css" in " ".join(parser.assets), "research map stylesheet is missing")
     require("research-hypergraph.js" in " ".join(parser.assets), "research map script is missing")
 

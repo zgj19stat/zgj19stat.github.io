@@ -90,6 +90,17 @@ def resolve_anchors(client, root, anchors, cfg):
             if not tag or not title or not match_title(plain(title[1]), a["title"]):
                 raise ValueError(f"PMLR record mismatch: {url}")
             abstract, source = plain(tag[1]), url
+        elif "doi" in ids and re.fullmatch(r"10\.5281/zenodo\.\d+", ids["doi"]):
+            # A Zenodo concept DOI redirects to the latest version, which has its own DOI.
+            doi = ids["doi"]
+            source = "https://zenodo.org/api/records/" + doi.rsplit(".", 1)[1]
+            record = client.json(source)
+            metadata = record.get("metadata", {})
+            if doi not in (record.get("doi"), record.get("conceptdoi")) or not match_title(
+                metadata.get("title", ""), a["title"]
+            ):
+                raise ValueError(f"Zenodo record mismatch: {doi}")
+            abstract = plain(metadata.get("description"))
         elif "doi" in ids:
             doi = ids["doi"]
             cr = client.json(f"{CR}/works/{doi}").get("message", {})

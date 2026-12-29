@@ -68,17 +68,26 @@ themes:   # order = order around the lens; neighbours share anchors
     keywords: [domain generalization, out-of-distribution generalization, unseen domains,
                distribution shift, invariant prediction, invariant risk minimization, reweighting,
                spurious correlation, shortcut learning]
+  - id: evaluation
+    name: Agent Evaluation
+    color: "#62D4EF"
+    scope: >-
+      Evaluating LLM agents and agent teams: detecting shortcuts in benchmarks and harness
+      optimization, testing robustness to changes in evaluation protocols, and predicting
+      how coordination strategies perform at larger scales from small runs.
+    scope_zh: 智能体评测：识别基准测试与 harness 优化中的捷径，检验评测流程变化对结果的影响，利用小规模实验预测不同协作方式在大规模系统中的表现。
+    keywords: [agent evaluation, harness evolution, agent benchmarks, harness optimization,
+               agent scaling, multi-agent evaluation]
   - id: mas
     name: Multi-Agent System
     color: "#F25F7A"
     scope: >-
       LLM-based multi-agent systems: decentralized coordination and self-organization, heterogeneous
-      agents and specialization, abstention and failure attribution, agent evaluation, harness
-      evolution.
-    scope_zh: 基于大语言模型的多智能体系统：去中心化协调与自组织，异质智能体与分工，拒答及其归因，失败归因，智能体评测，harness 演化。
+      agents and specialization, abstention and failure attribution, and how coordination
+      changes as teams grow.
+    scope_zh: 基于大语言模型的多智能体系统：去中心化协调与自组织、异质智能体与分工、拒答与失败归因，以及团队规模对协作的影响。
     keywords: [multi-agent system, LLM agents, decentralized coordination, self-organization,
-               heterogeneous agents, agent evaluation, failure attribution, abstention,
-               harness evolution, agent orchestration]
+               heterogeneous agents, failure attribution, abstention, agent orchestration]
   - id: lsm
     name: Latent Space Model
     color: "#A78BFA"

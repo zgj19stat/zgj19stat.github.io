@@ -147,20 +147,7 @@ generalization:
   cited_by:
   - LADDER
   cosine: 0.8135
-mas:
-- id: https://doi.org/10.48550/arxiv.2609.26781
-  title: 'Agensh: Scaling Organizational Intelligence to 1,024 Agents'
-  source: auto
-  cited_by:
-  - AgentCue
-  - WHOA
-  cosine: 0.89257
-- id: https://doi.org/10.48550/arxiv.2607.10059
-  title: 'AgentAbstain: Do LLM Agents Know When Not to Act?'
-  source: auto
-  cited_by:
-  - WHOA
-  cosine: 0.93221
+evaluation:
 - id: https://doi.org/10.48550/arxiv.2605.27922
   title: 'Harness-Bench: Evaluating Agent Harnesses across Models and Realistic Workflows'
   source: auto
@@ -179,12 +166,6 @@ mas:
   cited_by:
   - CHASE
   cosine: 0.90252
-- id: https://doi.org/10.48550/arxiv.2606.18668
-  title: 'EARS: Explanatory Abstention for Reliable Sub-Agent Modeling in Large-scale Multi-Agent Systems'
-  source: auto
-  cited_by:
-  - WHOA
-  cosine: 0.90146
 - id: https://doi.org/10.48550/arxiv.2608.24804
   title: 'StarHarness: Evolving Harnesses with Stratified Search for Enterprise Environments'
   source: auto
@@ -197,6 +178,26 @@ mas:
   cited_by:
   - CHASE
   cosine: 0.88832
+mas:
+- id: https://doi.org/10.48550/arxiv.2609.26781
+  title: 'Agensh: Scaling Organizational Intelligence to 1,024 Agents'
+  source: auto
+  cited_by:
+  - AgentCue
+  - WHOA
+  cosine: 0.89257
+- id: https://doi.org/10.48550/arxiv.2607.10059
+  title: 'AgentAbstain: Do LLM Agents Know When Not to Act?'
+  source: auto
+  cited_by:
+  - WHOA
+  cosine: 0.93221
+- id: https://doi.org/10.48550/arxiv.2606.18668
+  title: 'EARS: Explanatory Abstention for Reliable Sub-Agent Modeling in Large-scale Multi-Agent Systems'
+  source: auto
+  cited_by:
+  - WHOA
+  cosine: 0.90146
 lsm:
 - id: https://openalex.org/W3007611469
   title: Universal Latent Space Model Fitting for Large Networks with Edge Covariates
