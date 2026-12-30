@@ -92,11 +92,13 @@ def current(entry):
     )
 
 
+def source_rank(entry):
+    return {"abstract": 1, "excerpts": 2, "fulltext": 3}.get((entry.get("card") or {}).get("basis"), 0)
+
+
 def merge_reading(old, item):
     """Preserve a verified upgrade on retry without replacing a better concurrent one."""
-    ranks = {"abstract": 1, "excerpts": 2, "fulltext": 3}
-    if current(item) and (not current(old) or
-            ranks.get(item["card"]["basis"], 0) > ranks.get(old["card"]["basis"], 0)):
+    if current(item) and (not current(old) or source_rank(item) > source_rank(old)):
         old["card"] = item["card"]
     if item.get("fulltext_checked") and (item["fulltext_checked"], item.get("fulltext_version", 1)) > (
         old.get("fulltext_checked", ""), old.get("fulltext_version", 1)

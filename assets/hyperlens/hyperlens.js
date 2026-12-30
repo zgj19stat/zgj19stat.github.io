@@ -1,5 +1,5 @@
 import { copy, monthLabel, dateLabel } from "./i18n.js";
-import { snapshot, rows, matches, timelineSteps } from "./data.js";
+import { snapshot, rows, matches, timelineSteps, resolvePaper } from "./data.js";
 import { field } from "./map.js";
 import { sidePanel, details } from "./panel.js";
 import { el, prose, button } from "./ui.js";
@@ -257,8 +257,8 @@ function mount(model) {
           .filter((i) => i >= 0)
           .slice(0, 2);
     refresh();
-    const paper = query.get("paper");
-    if (paper && model.byId.has(paper)) open(paper);
+    const paper = resolvePaper(query.get("paper"), model.byId, lens.redirects);
+    if (paper) open(paper);
   }
   window.addEventListener("hashchange", readAddress);
   stop();

@@ -7,7 +7,7 @@ from urllib.parse import unquote
 def alias(value):
     value = unquote(value.strip())
     lower = value.lower()
-    for prefix in ("https://doi.org/", "http://dx.doi.org/", "doi:"):
+    for prefix in ("https://doi.org/", "http://doi.org/", "https://dx.doi.org/", "http://dx.doi.org/", "doi:"):
         if lower.startswith(prefix):
             value = value[len(prefix) :]
             lower = value.lower()
@@ -17,9 +17,10 @@ def alias(value):
     if lower.startswith("10."):
         return "doi:" + lower
     if lower.startswith(
-        ("arxiv:", "https://arxiv.org/abs/", "http://arxiv.org/abs/", "https://arxiv.org/pdf/")
+        ("arxiv:", "https://arxiv.org/abs/", "http://arxiv.org/abs/", "https://arxiv.org/pdf/", "http://arxiv.org/pdf/")
     ):
-        aid = re.split(r"/(?:abs|pdf)/|^arxiv:", lower)[-1].removesuffix(".pdf")
+        aid = re.split(r"/(?:abs|pdf)/|^arxiv:", lower)[-1]
+        aid = re.split(r"[?#]", aid)[0].removesuffix(".pdf")
         return "arxiv:" + re.sub(r"v\d+$", "", aid)
     if re.fullmatch(r"(?:https?://openalex.org/|oa:)?w\d+", lower):
         return "oa:" + lower.rsplit("/", 1)[-1].removeprefix("oa:").upper()
@@ -41,6 +42,7 @@ def arxiv_month(uid):
 
 def links(ids):
     out = {}
+    article = None
     for a in sorted(ids):
         typ, key = a.split(":", 1)
         url = {
@@ -50,8 +52,17 @@ def links(ids):
             "s2": "https://www.semanticscholar.org/paper/",
         }[typ]
         out[typ] = url + key
+        if a.startswith("doi:10.5281/zenodo."):
+            out["zenodo"] = out[typ]
+        elif typ == "doi":
+            article = out[typ]
         if typ == "arxiv":
             out["pdf"] = "https://arxiv.org/pdf/" + key
+    if "zenodo" in out:
+        if article:
+            out["doi"] = article
+        else:
+            del out["zenodo"]
     return out
 
 

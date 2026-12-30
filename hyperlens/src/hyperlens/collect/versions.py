@@ -20,29 +20,38 @@ def author_signature(work):
     return tuple(signatures) if signatures else None
 
 
+def same_authors(first, second):
+    """Allow initials, but never turn different spelled-out given names into a match."""
+    if not author_signature(first) or author_signature(first) != author_signature(second):
+        return False
+    for a, b in zip(first["authors"], second["authors"]):
+        x, y = (normalized(author["name"]).split()[0] for author in (a, b))
+        if len(x) > 1 and len(y) > 1 and x != y:
+            return False
+    return True
+
+
+def preprint_pair(first, second):
+    """Match an arXiv preprint with a publisher only in an unambiguous title group."""
+    pre, article = sorted((first, second), key=lambda p: p["published"])
+    return (not pre["published"] and article["published"]
+            and any(k.startswith("arxiv:") for k in pre["aliases"])
+            and not any(k.startswith("arxiv:") for k in article["aliases"])
+            and not all(any(k.startswith("doi:") for k in p["aliases"]) for p in (pre, article))
+            and same_authors(pre, article))
+
+
 def corroborate_versions(rows):
     by_title = defaultdict(list)
     for w in merge(rows):
         by_title[normalized(w["title"])].append(w)
     bridges = []
     for group in by_title.values():
-        if len(group) != 2:
-            continue
-        first, second = group
-        if first["published"] == second["published"]:
-            continue
-        if not author_signature(first) or author_signature(first) != author_signature(second):
-            continue
-        uid_sets = [set(w["aliases"]) for w in group]
-        if any(
-            all(any(i.startswith(prefix) for i in ids) for ids in uid_sets)
-            for prefix in ("doi:", "arxiv:")
-        ):
+        if len(group) != 2 or not preprint_pair(*group):
             continue
         pre = next(w for w in group if not w["published"])
-        if not any(a.startswith("arxiv:") for a in pre["aliases"]):
-            continue
-        bridges.append(dict(pre, aliases=sorted(set.union(*uid_sets)), source="version-match"))
+        ids = {key for p in group for key in p["aliases"]}
+        bridges.append(dict(pre, aliases=sorted(ids), source="version-match"))
     return bridges
 
 

@@ -28,6 +28,12 @@ export function snapshot(base) {
   return { get, paper, base };
 }
 
+export function resolvePaper(id, byId, redirects = {}) {
+  if (byId.has(id)) return id;
+  const target = Object.hasOwn(redirects, id) && redirects[id];
+  return byId.has(target) ? target : null;
+}
+
 export function rows(columns, themes) {
   return columns.id.map((id, i) => {
     const mask = columns.themes[i];
