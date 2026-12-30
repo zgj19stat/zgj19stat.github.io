@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import yaml
 
+from .batch_filter import eligible
 from .build import build, guide_cutoff, validate
 from .daily import read
 from .llm import base, reading
@@ -55,6 +56,7 @@ def has_core_evidence(judgement, assessment):
 
 def materialize(papers, notes, cfg, thresholds=None):
     """Use original scores as the baseline; retain all candidates for future rescoring."""
+    papers = eligible(papers, cfg)
     out = []
     cuts = cfg["scoring"]["ring_cuts"]
     current = {
@@ -170,7 +172,7 @@ def enrich(
 
     cfg = yaml.safe_load((root / "lens.yaml").read_text())
     meta, lens = [read(store / "site" / (name + ".json")) for name in ("meta", "lens")]
-    papers = read(store / "state/records.json")
+    papers = eligible(read(store / "state/records.json"), cfg)
     notes = load_notes(store)
     version = cfg["llm"]["prompt_version"]
     day = datetime.now(timezone.utc).date().isoformat()

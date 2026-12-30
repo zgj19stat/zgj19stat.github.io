@@ -152,6 +152,10 @@ embedding:
   text: "{title} [SEP] {abstract}"
 
 scoring:
+  batch_filter:
+    enabled: true
+    include_variants: true
+    allow_ids: []  # restore individual papers by canonical ID or alias
   lambda: 0.9          # damping for similarity to included core papers
   gate_quantile: 0.05  # tau_t = this quantile of s_t over citation-linked included papers of theme t
   tau_default: 0.80    # used until 30 citation-linked papers exist in a theme

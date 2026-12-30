@@ -82,6 +82,25 @@ When guides compete, prefer a verified full-text guide, then body excerpts,
 then an abstract. The guide keeps its judgement, comparison work, input vector
 and evidence references. A second version does not restart the reading window.
 
+### Repeated title batches
+
+After deduplication, a separate filter looks for at least three distinct
+nonempty title-and-abstract digests with the same exact title (ten or more
+words), publication day and ordered author names. This controls discovery
+only. It makes no claims about authorship or research quality.
+
+With `scoring.batch_filter.include_variants`, a batch with three such digests
+under one DOI prefix can also match titles with a single insertion of one
+or two words on the same day and prefix. At least four words must remain
+unchanged on each side. Zenodo and arXiv prefixes cannot link variants.
+Matches never seed more variants.
+
+These works cannot seed recommendations and are omitted from the assessment
+queue, reading queue and public site. Records, identifiers and existing readings
+stay in the archive. To restore a paper, add its ID or alias to
+`scoring.batch_filter.allow_ids` in `lens.yaml` and rebuild the site.
+Set `enabled` to false there to disable all batch screening.
+
 To prepare a separate, validated snapshot from an existing data checkout,
 run the following command from the hyperlens directory. It performs no network
 requests or model calls and leaves the input checkout untouched.

@@ -2,6 +2,8 @@
 
 import numpy as np
 
+from .batch_filter import flagged
+
 
 def units(vectors):
     v = np.asarray(vectors, dtype=np.float32)
@@ -24,6 +26,10 @@ def score(papers, anchors, exemplars, theme_ids, encoder, config):
     )
     cfg = config["scoring"]
     cuts = cfg["ring_cuts"]
+    # Keep a baseline score for every archived record, but never use a screened
+    # batch to calibrate the threshold or expand other papers' similarities.
+    blocked = flagged(papers, config)
+    active = np.array([p["id"] not in blocked for p in papers])
     linked = np.array([bool(p["cites_anchors"] or p["cited_by_anchors"]) for p in papers])
     key_themes = {a["key"]: set(a["themes"]) for a in anchors}
     linked_themes = np.array(
@@ -37,7 +43,7 @@ def score(papers, anchors, exemplars, theme_ids, encoder, config):
     )
     thresholds = []
     for i in range(len(theme_ids)):
-        rows = np.flatnonzero(linked_themes[:, i])
+        rows = np.flatnonzero(active & linked_themes[:, i])
         thresholds.append(
             float(np.quantile(scores[rows, i], cfg["gate_quantile"]))
             if len(rows) >= 30
@@ -51,7 +57,7 @@ def score(papers, anchors, exemplars, theme_ids, encoder, config):
     # Freeze first-pass core membership before expanding scores. A candidate must
     # never qualify by comparing to its own vector.
     passed = scores >= thresholds
-    core = (depth < cuts[0]) & (passed.any(axis=1) | linked)
+    core = active & (depth < cuts[0]) & (passed.any(axis=1) | linked)
     for ti in range(len(theme_ids)):
         core_ids = np.flatnonzero(core & (passed[:, ti] | linked_themes[:, ti]))
         for i in range(0, len(core_ids), 200):

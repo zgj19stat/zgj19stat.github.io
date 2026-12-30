@@ -26,6 +26,7 @@ parser.add_argument("--assess-only", action="store_true", help="Defer reading gu
 args = parser.parse_args()
 root = args.root.resolve()
 sys.path.insert(0, str(root / "src"))
+from hyperlens.batch_filter import eligible
 from hyperlens.build import guide_cutoff
 from hyperlens.dedup import reconcile
 from hyperlens.enrich import eligible_for_guide, enrich, load_notes, rebuild
@@ -235,7 +236,7 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
     cache.unlink(missing_ok=True)
     if watch:
         meta = json.loads((data / "site/meta.json").read_bytes())
-        records = json.loads((data / "state/records.json").read_bytes())
+        records = eligible(json.loads((data / "state/records.json").read_bytes()), cfg)
         notes = load_notes(data)
         cutoff = guide_cutoff(meta["window"]["end"])
         pending = meta["counts"]["screened"] < meta["counts"]["screening_pool"] or any(

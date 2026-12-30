@@ -11,6 +11,7 @@ from uuid import uuid4
 
 import yaml
 
+from .batch_filter import citation_candidates
 from .daily import harvest_start, read
 from .dedup import consolidate, join_history, reconcile
 from .build import build, validate, write_json
@@ -142,8 +143,10 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     rows = list(restore_versions(rows, known))
     initial = candidates(rows, anchors, field_start, end)
     print(f"{len(initial)} distinct candidates before the core hop", flush=True)
-    attach_scores(initial, anchors, exemplars, themes, encoder, cfg)
-    core = [p for p in initial if p["score"]["included"] and p["score"]["ring"] == 0]
+    archived = read(previous / "state/records.json") if previous else []
+    seeds = citation_candidates(initial, archived, cfg)
+    attach_scores(seeds, anchors, exemplars, themes, encoder, cfg)
+    core = [p for p in seeds if p["score"]["included"] and p["score"]["ring"] == 0]
 
     def expand():
         try:
@@ -174,8 +177,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     version = cfg["llm"]["prompt_version"]
     identities = remember_identities(known, papers, end)
     if previous:
-        papers = join_history(read(previous / "state/records.json"), papers, identities, field_end,
-                              notes, version)
+        papers = join_history(archived, papers, identities, field_end, notes, version)
         own_ids = {key for a in anchors for key in work_ids(a)}
         own_titles = {normalized(a["title"]) for a in anchors}
         papers = [p for p in papers if not own_ids.intersection(p["aliases"]) and normalized(p["title"]) not in own_titles]
