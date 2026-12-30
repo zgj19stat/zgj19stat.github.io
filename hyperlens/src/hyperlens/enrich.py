@@ -203,23 +203,25 @@ def enrich(
     anchor_path = store / "state/anchor-abstracts.json"
     if anchor_path.is_file():
         anchor_text.update(read(anchor_path))
-    if any(a["key"] not in anchor_text for a in anchors):
-        from .catalog import load_catalog
-        from .resolve import resolve_anchors
+    missing = [a for a in anchors if not anchor_text.get(a["key"])]
+    if missing:
+        from .catalog import identifiers
+        from .resolve import arxiv_entries, resolve_abstract
         from .transport import Client, Unavailable
 
-        _, _, source_anchors = load_catalog(root)
-        try:
-            with TemporaryDirectory() as tmp:
-                resolve_anchors(
-                    Client(Path(tmp), cfg["sources"]["contact_email"]),
-                    root,
-                    source_anchors,
-                    cfg,
-                )
-            anchor_text.update({a["key"]: a["abstract"] for a in source_anchors})
-        except (Unavailable, ValueError, OSError):
-            print("Some work comparisons will use titles only.", flush=True)
+        verified = store / "state/catalog-cache.json"
+        works = read(verified)["works"] if verified.is_file() else {}
+        with TemporaryDirectory() as tmp:
+            client = Client(Path(tmp), cfg["sources"]["contact_email"])
+            for a in missing:
+                ids = identifiers(a.get("links") or [])
+                ref = dict(a, ids=ids, openalex=works.get(a["key"], {}).get("openalex"))
+                try:
+                    entries = arxiv_entries(client, [ids["arxiv"]]) if "arxiv" in ids else {}
+                    resolve_abstract(client, root, ref, entries)
+                    anchor_text[a["key"]] = ref["abstract"]
+                except (Unavailable, ValueError, OSError):
+                    print(f"Comparison work {a['key']} will use its title only.", flush=True)
     for path in (root / "abstracts").glob("*.txt"):
         anchor_text[path.stem] = path.read_text().strip()
     context = dict(

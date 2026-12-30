@@ -2,6 +2,7 @@ import argparse
 from datetime import date
 from itertools import chain
 import json
+import os
 from pathlib import Path
 import sys
 import yaml
@@ -73,14 +74,33 @@ def run():
         from .daily import restore_vectors
         restore_vectors(args.previous, state / "embeddings")
     encoder = Encoder(state / "embeddings", cfg["embedding"]["model"], offline=args.offline)
-    owner, evidence = resolve_anchors(client, root, anchors, cfg)
-    people = coauthor_ids(client, evidence, cfg["people_always_screened"])
-    journals = journal_ids(client, cfg["sources"]["journals"])
-    verify_profiles(cfg, owner, people, journals)
-    encoder.encode(anchors)
+    cache = None
+    if args.command == "daily":
+        from .catalog_cache import resolve_daily
+        from .transport import Unavailable
+        if not args.offline and os.getenv("OPENALEX_API_KEY"):
+            try:
+                probe = client.json("https://api.openalex.org/rate-limit")
+                if probe.get("api_key") and probe.get("rate_limit"):
+                    print("OpenAlex authenticated quota check succeeded.", flush=True)
+                else:
+                    print("OpenAlex quota check did not confirm authentication.", flush=True)
+            except Unavailable as exc:
+                print(f"OpenAlex quota check unavailable: {exc}", flush=True)
+        examples = yaml.safe_load((root / cfg["exemplars"]["file"]).read_bytes())
+        cache = resolve_daily(client, root, anchors, cfg, examples, args.previous, encoder)
+        owner, people, journals = cache["owner"], cache["people"], cache["journals"]
+    else:
+        owner, evidence = resolve_anchors(client, root, anchors, cfg)
+        people = coauthor_ids(client, evidence, cfg["people_always_screened"])
+        journals = journal_ids(client, cfg["sources"]["journals"])
+        verify_profiles(cfg, owner, people, journals)
+        encoder.encode(anchors)
     catalog = dict(model=cfg["embedding"]["model"], revision=REVISION, owner=owner, people=people,
                    journals=journals, anchors=anchors)
     save(state / "catalog.json", json.dumps(catalog, ensure_ascii=False, indent=2).encode())
+    if cache:
+        catalog["cache"] = cache
     for a in anchors:
         print(f'{a["key"]}: {a["status"]}, abstract={a["abstract_source"]}')
     print(f"{len(anchors)} resolved anchors; {len(themes)} themes; {len(people)} co-authors; {len(journals)} journals")

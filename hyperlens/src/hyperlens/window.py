@@ -18,7 +18,7 @@ from .catalog import normalized
 from .collect.identity import alias
 from .collect.window import candidates, collect, one_hop, work_ids
 from .score import score
-from .transport import Unavailable, save
+from .transport import Transient, Unavailable, save
 
 
 def captured(path, offline, fn):
@@ -102,6 +102,13 @@ def bootstrap(args, root, state, cfg, themes, catalog, client, encoder):
 
 def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, minimum, previous=None, historical=False):
     anchors = catalog["anchors"]
+    prior = read(previous / "site/meta.json") if previous else {}
+    daily = previous is not None and not historical
+    pending = prior.get("collection", {}).get("pending_since", {}) if daily else None
+    if pending:
+        # Reconstruct the original candidate set for version matching and the core hop.
+        for key in ("openalex-version", "openalex-core-hop"):
+            start = min(start, pending.get(key, start))
     examples = yaml.safe_load((root / cfg["exemplars"]["file"]).read_bytes())
     digest = hashlib.sha256(b"verified-arxiv-v1")
     if previous:
@@ -113,14 +120,8 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     record = work / "observations" / (end + "-" + digest.hexdigest()[:16])
 
     def fetch():
-        rows, exemplars, coverage = collect(client, anchors, catalog, examples, cfg, themes, start, end, historical=historical)
-        # Only secondary citation-context coverage may be partial in a successful build.
-        optional = ("s2-graph:", "Semantic Scholar")
-        if historical:
-            optional += ("openalex-graph: HTTP 401:", "openalex-graph: HTTP 429:")
-        errors = [msg for msg in coverage["warnings"] if not msg.startswith(optional)]
-        if errors:
-            raise Unavailable(", ".join(errors))
+        rows, exemplars, coverage = collect(client, anchors, catalog, examples, cfg, themes, start, end,
+                                            historical=historical, pending=pending)
         return dict(
             rows=rows,
             exemplars=exemplars,
@@ -132,7 +133,7 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     rows, exemplars, coverage = primary["rows"], primary["exemplars"], primary["coverage"]
     current = work / "current"
     index = previous / "state/versions.json" if previous else current / "versions.json"
-    previous_window = read(previous / "site/meta.json")["window"] if previous else {"start": start, "end": end}
+    previous_window = prior["window"] if previous else {"start": start, "end": end}
     field_start = min(start, previous_window["start"])
     field_end = max(end, previous_window["end"])
     known = json.loads(index.read_bytes()) if index.is_file() else {}
@@ -146,12 +147,14 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     def expand():
         try:
             neighbours, count = one_hop(client, core, start, end)
+            if neighbours:
+                neighbours += enrich_versions(client, neighbours, start, end)
         except Unavailable as exc:
+            if daily and isinstance(exc, Transient):
+                return dict(rows=[], seeds=0, warning=f"openalex-core-hop: {exc}")
             if not historical or not str(exc).startswith(("HTTP 401: api.openalex.org", "HTTP 429: api.openalex.org")):
                 raise
             return dict(rows=[], seeds=0, warning=f"openalex-core-hop: {exc}")
-        if neighbours:
-            neighbours += enrich_versions(client, neighbours, start, end)
         return dict(rows=neighbours, seeds=count)
 
     core_hash = hashlib.sha256(json.dumps([p["aliases"] for p in core]).encode()).hexdigest()[:16]
@@ -184,10 +187,16 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         core_seeds_indexed=hop["seeds"],
         hop_found=len(fresh),
         hop_added=len(keep),
-        exemplar_title_only=[e["uid"] for e in exemplars if not e["abstract"]],
+        exemplar_title_only=[e["uid"] for e in exemplars if e.get("title_only", not e.get("abstract"))],
         thresholds=thresholds,
     )
     report["warnings"] = coverage["warnings"] + ([hop["warning"]] if hop.get("warning") else [])
+    if daily and hop.get("warning"):
+        report["pending_since"]["openalex-core-hop"] = start
+    if historical:
+        report["pending_since"] = prior["collection"].get("pending_since", {})
+    if "cache" in catalog:
+        report["deferred_refresh"] = catalog["cache"]["deferred"]
     snapshots = work / "snapshots"
     snapshots.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work) as staging:
@@ -195,6 +204,8 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         tmp.mkdir()
         write_json(tmp / "versions.json", identities)
         write_json(tmp / "candidates.json", papers)
+        if "cache" in catalog:
+            write_json(tmp / "catalog-cache.json", catalog["cache"])
         from .enrich import load_notes, materialize
         notes = load_notes(previous) if previous else {"papers": {}, "briefs": {}}
         if previous and (previous / "state/enrichment.json").exists():

@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: '16 2 * * *'
   workflow_dispatch:
+    inputs:
+      only_if_behind:
+        type: boolean
+        description: Skip an already published UTC window
+        default: true
 
 permissions:
   contents: read
@@ -28,31 +33,58 @@ jobs:
         with:
           ref: hyperlens-data
           path: data
+      - name: Check the latest window under the collection lock
+        id: plan
+        env:
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && !inputs.only_if_behind }}
+        run: |
+          python3 source/hyperlens/scripts/plan-daily.py data/site/meta.json >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
+        if: steps.plan.outputs.due == 'true'
         with:
           python-version: '3.11'
           cache: pip
           cache-dependency-path: source/hyperlens/pyproject.toml
       - name: Install CPU pipeline
+        if: steps.plan.outputs.due == 'true'
         run: |
           python -m pip install torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install ./source/hyperlens
       - uses: actions/cache@v4
+        if: steps.plan.outputs.due == 'true'
         with:
           path: ~/.cache/huggingface/hub
           key: specter-linux-2c68eeca61259b2dd70c3f2628219f925df7031a
+      - uses: actions/cache/restore@v4
+        if: steps.plan.outputs.due == 'true'
+        with:
+          path: retry-after.json
+          key: hyperlens-cooldowns-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: hyperlens-cooldowns-v1-
       - name: Extend and validate the research field
+        if: steps.plan.outputs.due == 'true'
         working-directory: source/hyperlens
         env:
+          HYPERLENS_COOLDOWNS: ${{ github.workspace }}/retry-after.json
           OPENALEX_API_KEY: ${{ secrets.OPENALEX_API_KEY }}
           S2_API_KEY: ${{ secrets.S2_API_KEY }}
           OMP_NUM_THREADS: '2'
-        run: python -m hyperlens daily --previous "$GITHUB_WORKSPACE/data" --output "$RUNNER_TEMP/next"
+          TARGET: ${{ steps.plan.outputs.target }}
+        run: python -m hyperlens daily --until "$TARGET" --previous "$GITHUB_WORKSPACE/data" --output "$RUNNER_TEMP/next"
+      - name: Preserve server retry deadlines even if the primary feed failed
+        if: always() && steps.plan.outputs.due == 'true' && hashFiles('retry-after.json') != ''
+        uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: retry-after.json
+          key: hyperlens-cooldowns-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Publish one parentless snapshot
+        if: steps.plan.outputs.due == 'true'
         id: publish
         working-directory: data
         run: sh "$GITHUB_WORKSPACE/source/hyperlens/scripts/publish-daily.sh" "$RUNNER_TEMP/next" "$GITHUB_WORKSPACE/source/hyperlens"
       - name: Archive the Monday snapshot
+        if: steps.publish.outputs.sha != ''
         working-directory: data
         env:
           GH_TOKEN: ${{ github.token }}

@@ -57,7 +57,7 @@ title and the same ordered author surnames and first initials. The published
 record supplies the display metadata. Only a verified arXiv abstract is included
 in the public paper details.
 
-The field uses the six configured theme gates. Direct citation links to an anchor
+The field uses the configured theme gates. Direct citation links to an anchor
 bypass a gate and place the paper in the core. The bootstrap calibrates from the
 window's linked papers when a theme has at least 30; otherwise it uses the default
 threshold. It expands from the first-pass core once, adding up to 200 distinct new
@@ -114,12 +114,32 @@ BibTeX downloads, theme intersections, zoom, playback and line endings.
 
 ## M3 · Daily updates and Pages
 
-`Hyperlens daily` is scheduled on master for 10:16 Singapore time (02:16 UTC) every day. It reads the last successful
+GitHub schedules `Hyperlens daily` at 10:16 Singapore time (02:16 UTC). Recovery checks at
+14:46, 20:46 and 01:46 Singapore time dispatch the collector only if the published
+UTC window is behind. GitHub may deliver any of these schedules late. The collector
+rechecks under the shared lock before installing dependencies. A manual dispatch
+can uncheck `only_if_behind` to rebuild the same date after a catalog edit.
+The collector reads the last successful
 harvest end date, overlaps the final two dates to pick up late indexing, and
 extends through yesterday UTC. A missed day is included in the next harvest.
 The public data branch keeps the full field, rejected candidates for later audit,
 stable IDs and SPECTER vectors. Only arXiv abstracts are included. Raw API
 responses, publisher abstracts, credentials and model weights stay off the branch.
+
+The repository Actions secret `OPENALEX_API_KEY` supplies the collector's bearer
+token. A quota probe logs only whether authentication was confirmed. The client
+backs off on transient errors and honors Retry-After. Long 429 cooldowns are
+saved separately in Actions cache as host names and deadlines only.
+
+`state/catalog-cache.json` holds verified identifiers, references and vector
+references for works and exemplars. Unchanged entries are refreshed weekly.
+A temporary outage can defer a refresh for unchanged records up to age 30 days.
+Changed titles, IDs, supplied abstracts or identity pins require fresh checks.
+The first run needs a complete verified catalog. Primary arXiv harvest failures
+and invalid identities abort before publication. Transient outages in Crossref,
+OpenAlex and Semantic Scholar supplements are tracked by earliest missing date
+in `collection.pending_since` in site/meta.json and retried on the next daily
+collection. Deferred catalog refreshes appear in `collection.deferred_refresh`.
 
 To bootstrap an empty data branch from a validated M1 snapshot, run
 `python -m hyperlens.daily .state/m1/current .state/embeddings /tmp/initial-field`
