@@ -186,10 +186,10 @@ llm:
       enabled: true                    # owner's decision 2026-12-09: once a day
       where: owner_computer            # ChatGPT sign-in stays on that machine
       run_at: "11:47"                  # local time (UTC+8); launchd / Task Scheduler / systemd timer, catches up after sleep
-      models: {judge: gpt-6.2-sol, card: gpt-6.2-sol, name: default}
+      models: {judge: gpt-6.2-sol, card: gpt-6.2-sol, quality: gpt-6.2-sol, name: default}
       reasoning_effort: xhigh
       judge_workers: 3
-      daily_calls: {judge: null, card: null, name: 0}
+      daily_calls: {judge: null, card: null, quality: null, name: 0}
       poll_minutes: 15                 # Check for a new published collection between daily runs.
   judge_batch_size: 12
   prompt_version: 1

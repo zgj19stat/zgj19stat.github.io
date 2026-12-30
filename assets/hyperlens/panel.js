@@ -1,7 +1,7 @@
 import { el, prose, button, download } from "./ui.js";
 import { matches, bibtex, safeUrl } from "./data.js";
 import { dateLabel } from "./i18n.js";
-import { readings, readingBody, readingList } from "./reading.js";
+import { readings, readingBody, readingList, readingNote } from "./reading.js";
 import { typeset } from "./typeset.js";
 
 function link(label, url) {
@@ -35,7 +35,8 @@ export function details(dialog, store, model, state, L, lang) {
   });
   let serial = 0;
   dialog.addEventListener("close", () => {
-    serial++;
+    // A later paper may already be open when the queued close event fires.
+    if (!dialog.open) serial++;
   });
   return async function open(id) {
     const version = ++serial;
@@ -81,6 +82,7 @@ export function details(dialog, store, model, state, L, lang) {
           ),
         );
       } else body.append(prose("p", "hl-meta", L.pending));
+      if (!deep) readingNote(body, p, L, lang);
       const links = el("div", "hl-links"),
         seen = new Set();
       for (const [key, label] of Object.entries(L.linkLabels)) {

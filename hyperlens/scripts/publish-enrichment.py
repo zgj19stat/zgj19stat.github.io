@@ -3,7 +3,7 @@
 import argparse
 import base64
 import fcntl
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 import subprocess
@@ -26,10 +26,11 @@ parser.add_argument("--assess-only", action="store_true", help="Defer reading gu
 args = parser.parse_args()
 root = args.root.resolve()
 sys.path.insert(0, str(root / "src"))
+from hyperlens import quality
 from hyperlens.batch_filter import eligible
 from hyperlens.build import guide_cutoff
 from hyperlens.dedup import reconcile
-from hyperlens.enrich import eligible_for_guide, enrich, load_notes, rebuild
+from hyperlens.enrich import eligible_for_guide, enrich, has_core_evidence, load_notes, rebuild
 from hyperlens.transport import save
 from hyperlens.llm import reading
 
@@ -72,6 +73,7 @@ def combine(data, added, version):
             current["papers"][key] = {**old, **item}
         elif item["judge"] == old["judge"]:
             reading.merge_reading(old, item)
+            quality.merge(old, item)
             if item.get("core_since") and not old.get("core_since"):
                 old["core_since"] = item["core_since"]
     for day, per_backend in added.get("calls", {}).items():
@@ -100,6 +102,7 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         ).strip()
         if (remote == prior["revision"] and prior.get("reading_version") == reading.VERSION
                 and prior.get("source_version") == reading.SOURCE_VERSION
+                and prior.get("quality_version") == quality.VERSION
                 and time.time() < prior["check_after"]):
             print("No new collection and no assessment retry due.", flush=True)
             sys.exit(0)
@@ -131,6 +134,9 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
             released.get("reasoning_effort") == "xhigh"
             and "judge" in released["daily_calls"]
             and released["daily_calls"]["judge"] is None
+            and "quality" in released["daily_calls"]
+            and released["daily_calls"]["quality"] is None
+            and released["models"].get("quality") == cfg["llm"]["backends"]["codex"]["models"]["quality"]
             and released.get("poll_minutes") == cfg["llm"]["backends"]["codex"].get("poll_minutes")
         )
     base = git(data, "rev-parse", "HEAD")
@@ -141,7 +147,7 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         notes = combine(data, json.loads(cache.read_bytes()), version)
         save(ledger, json.dumps(notes, ensure_ascii=False).encode())
     try:
-        limits = {"card": 0} if args.assess_only else None
+        limits = {"card": 0, "quality": 0} if args.assess_only else None
         enrich(root, data, args.backend, checkpoint=cache, limits=limits)
     finally:
         if ledger.exists():
@@ -239,12 +245,17 @@ with (state / "worker.lock").open("a") as lock, tempfile.TemporaryDirectory() as
         records = eligible(json.loads((data / "state/records.json").read_bytes()), cfg)
         notes = load_notes(data)
         cutoff = guide_cutoff(meta["window"]["end"])
+        review_day = max(meta["window"]["end"], datetime.now(timezone.utc).date().isoformat())
         pending = meta["counts"]["screened"] < meta["counts"]["screening_pool"] or any(
-            eligible_for_guide(p, notes["papers"].get(p["id"], {}), cutoff, meta["window"]["end"])
+            eligible_for_guide(p, entry, cutoff, meta["window"]["end"])
+            or (has_core_evidence(entry.get("judge") or {}, entry.get("assessment"))
+                and quality.due(entry, review_day))
             for p in records
             if p["score"]["included"]
+            for entry in (notes["papers"].get(p["id"], {}),)
         )
         delay = 3600 if pending else 86400
         revision = sha if tree != git(data, "rev-parse", base + "^{tree}") else base
         save(cursor, json.dumps(dict(revision=revision, reading_version=reading.VERSION,
-                                     source_version=reading.SOURCE_VERSION, check_after=time.time() + delay)).encode())
+                                     source_version=reading.SOURCE_VERSION, quality_version=quality.VERSION,
+                                     check_after=time.time() + delay)).encode())

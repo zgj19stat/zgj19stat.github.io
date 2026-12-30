@@ -4,6 +4,7 @@ import gzip
 import hashlib
 import json
 import math
+import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 from urllib.parse import quote
@@ -17,6 +18,13 @@ from .place import layout, position
 COLUMNS = ["id", "x", "y", "ring", "themes", "dir", "a1", "a2", "month", "flags"]
 RANK_COLUMNS = ["theme1", "theme2"]
 ATOM = "http://www.w3.org/2005/Atom"
+
+
+def valid_review_refs(refs):
+    return len(set(refs)) >= 2 and all(
+        re.fullmatch(r"(?:page=[1-9][0-9]*|[a-zA-Z0-9._:-]+)", ref)
+        and ref not in ("abstract", "front") for ref in refs
+    )
 
 
 def write_json(path, value):
@@ -177,6 +185,8 @@ def build(
             depth=s["depth"],
             themes=s["themes"],
         )
+        if p.get("reading_note"):
+            detail["reading_note"] = p["reading_note"]
         by_shard[shard(key)].append(detail)
         ak = anchors[a1]["key"]
         match = (p.get("judgement") or {}).get("closest_anchor")
@@ -339,6 +349,14 @@ def validate(site, minimum=0):
         raise ValueError("Paper shards and point IDs differ")
     for i, k in enumerate(ids):
         p = articles[k]
+        if "reading_note" in p:
+            note = p["reading_note"]
+            refs = note.get("refs", [])
+            if (pts["ring"][i] != 0 or note.get("kind") not in ("note", "correction")
+                    or not all(note.get(lang, "").strip() for lang in ("zh", "en"))
+                    or not note.get("url", "").startswith("https://")
+                    or not valid_review_refs(refs)):
+                raise ValueError("Invalid reading note")
         issued = date.fromisoformat(p["date"])
         if not all(type(pts[c][i]) is int for c in pts if c != "id"):
             raise ValueError("Non-integer point coordinate or category")

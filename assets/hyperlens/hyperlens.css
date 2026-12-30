@@ -717,6 +717,20 @@
 #hyperlens .hl-block-heading h3 {
   color: var(--ink);
 }
+#hyperlens .hl-reading-note {
+  margin: 1rem 0;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid #c58421;
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: #fff8e9;
+  color: #49391e;
+}
+#hyperlens .hl-reading-note h3 {
+  color: #795008;
+}
+#hyperlens .hl-reading-note p {
+  margin: 0.35rem 0 0;
+}
 #hyperlens .hl-figure {
   display: block;
   margin: 0.8rem 0;
