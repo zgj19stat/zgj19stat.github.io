@@ -64,10 +64,15 @@ def export(snapshot, vectors, output):
     state = output / "state"
     write_json(state / "records.json", records)
     shutil.copyfile(snapshot / "versions.json", state / "versions.json")
-    for name in ("enrichment.json", "anchor-abstracts.json", "research.json"):
+    for name in ("enrichment.json", "anchor-abstracts.json", "research.json", "catalog-cache.json"):
         if (snapshot / name).is_file():
             shutil.copyfile(snapshot / name, state / name)
-    for ref in sorted({p["embedding"] for p in records}):
+    refs = {p["embedding"] for p in records}
+    if (state / "catalog-cache.json").exists():
+        catalog = read(state / "catalog-cache.json")
+        refs.update(a["embedding"] for a in catalog["works"].values())
+        refs.update(e["embedding"] for e in catalog["seeds"]["exemplars"])
+    for ref in sorted(refs):
         if not re.fullmatch(REVISION + r"/[0-9a-f]{64}\.f16", ref):
             raise ValueError("Invalid vector reference")
         src = vectors / ref

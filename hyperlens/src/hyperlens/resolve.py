@@ -74,47 +74,57 @@ def resolve_anchors(client, root, anchors, cfg):
                     owner_linked = any(p.get("id") == owner["id"] for p in authors)
                     people[name].append({"id": person["id"], "work": a["key"],
                                          "owner_orcid_linked": owner_linked, "orcid": person.get("orcid")})
-        supplied = root / "abstracts" / (a["key"] + ".txt")
-        if supplied.exists():
-            abstract, source = supplied.read_text().strip(), "owner"
-        elif "arxiv" in ids:
-            title, abstract = entries.get(ids["arxiv"], ("", ""))
-            if not match_title(title, a["title"]):
-                raise ValueError(f'arXiv title mismatch or missing: {a["key"]} ({title})')
-            source = f'https://arxiv.org/abs/{ids["arxiv"]}'
-        elif "pmlr" in ids:
-            url = f'https://proceedings.mlr.press/{ids["pmlr"]}.html'
-            body = (client.get(url) or b"").decode()
-            tag = re.search(r'<div\s+id=["\x27]abstract["\x27][^>]*>(.*?)</div>', body, re.S | re.I)
-            title = re.search(r'<h1[^>]*>(.*?)</h1>', body, re.S | re.I)
-            if not tag or not title or not match_title(plain(title[1]), a["title"]):
-                raise ValueError(f"PMLR record mismatch: {url}")
-            abstract, source = plain(tag[1]), url
-        elif "doi" in ids and re.fullmatch(r"10\.5281/zenodo\.\d+", ids["doi"]):
-            # A Zenodo concept DOI redirects to the latest version, which has its own DOI.
-            doi = ids["doi"]
-            source = "https://zenodo.org/api/records/" + doi.rsplit(".", 1)[1]
-            record = client.json(source)
-            metadata = record.get("metadata", {})
-            if doi not in (record.get("doi"), record.get("conceptdoi")) or not match_title(
-                metadata.get("title", ""), a["title"]
-            ):
-                raise ValueError(f"Zenodo record mismatch: {doi}")
-            abstract = plain(metadata.get("description"))
-        elif "doi" in ids:
-            doi = ids["doi"]
-            cr = client.json(f"{CR}/works/{doi}").get("message", {})
-            if not cr or not match_title(cr["title"][0], a["title"]):
-                raise ValueError(f"Crossref title mismatch or missing: {doi}")
-            abstract, source = plain(cr.get("abstract")), f"{CR}/works/{doi}"
-        else:
-            abstract, source = "", "title-only"
-        if not abstract and oa.get("abstract_inverted_index"):
-            abstract, source = inverted(oa["abstract_inverted_index"]), oa["id"]
-        if not abstract and ids:
-            raise ValueError(f'No verified abstract for linked paper: {a["key"]}')
-        a["abstract"], a["abstract_source"] = abstract, source
+        resolve_abstract(client, root, a, entries, oa)
     return owner["id"], people
+
+
+def resolve_abstract(client, root, a, entries, oa=None):
+    """Verify one work independently. A reader needs text, not a fresh coauthor search."""
+    ids = a["ids"]
+    supplied = root / "abstracts" / (a["key"] + ".txt")
+    if supplied.exists():
+        abstract, source = supplied.read_text().strip(), "owner"
+    elif "arxiv" in ids:
+        title, abstract = entries.get(ids["arxiv"], ("", ""))
+        if not match_title(title, a["title"]):
+            raise ValueError(f'arXiv title mismatch or missing: {a["key"]} ({title})')
+        source = f'https://arxiv.org/abs/{ids["arxiv"]}'
+    elif "pmlr" in ids:
+        url = f'https://proceedings.mlr.press/{ids["pmlr"]}.html'
+        body = (client.get(url) or b"").decode()
+        tag = re.search(r'<div\s+id=["\x27]abstract["\x27][^>]*>(.*?)</div>', body, re.S | re.I)
+        title = re.search(r'<h1[^>]*>(.*?)</h1>', body, re.S | re.I)
+        if not tag or not title or not match_title(plain(title[1]), a["title"]):
+            raise ValueError(f"PMLR record mismatch: {url}")
+        abstract, source = plain(tag[1]), url
+    elif "doi" in ids and re.fullmatch(r"10\.5281/zenodo\.\d+", ids["doi"]):
+        # A Zenodo concept DOI redirects to the latest version, which has its own DOI.
+        doi = ids["doi"]
+        source = "https://zenodo.org/api/records/" + doi.rsplit(".", 1)[1]
+        record = client.json(source)
+        metadata = record.get("metadata", {})
+        if doi not in (record.get("doi"), record.get("conceptdoi")) or not match_title(
+            metadata.get("title", ""), a["title"]
+        ):
+            raise ValueError(f"Zenodo record mismatch: {doi}")
+        abstract = plain(metadata.get("description"))
+    elif "doi" in ids:
+        doi = ids["doi"]
+        cr = client.json(f"{CR}/works/{doi}").get("message", {})
+        if not cr or not match_title(cr["title"][0], a["title"]):
+            raise ValueError(f"Crossref title mismatch or missing: {doi}")
+        abstract, source = plain(cr.get("abstract")), f"{CR}/works/{doi}"
+    else:
+        abstract, source = "", "title-only"
+    if not abstract and oa is None and a.get("openalex"):
+        hit = client.json(f"{OA}/works/{a['openalex'].rsplit('/', 1)[-1]}")
+        if hit and match_title(a["title"], hit.get("display_name", "")):
+            oa = hit
+    if not abstract and oa and oa.get("abstract_inverted_index"):
+        abstract, source = inverted(oa["abstract_inverted_index"]), oa["id"]
+    if not abstract and ids:
+        raise ValueError(f'No verified abstract for linked paper: {a["key"]}')
+    a["abstract"], a["abstract_source"] = abstract, source
 
 
 def coauthor_ids(client, people, names):

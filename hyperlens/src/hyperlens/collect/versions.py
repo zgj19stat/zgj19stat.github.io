@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 from ..catalog import normalized
-from ..transport import batches
+from ..transport import Transient, batches
 from .arxiv import preprints
 from . import openalex
 from .identity import alias, arxiv_month, merge
@@ -46,13 +46,18 @@ def corroborate_versions(rows):
     return bridges
 
 
-def enrich_versions(client, rows, start, end, *, known_submissions=False):
+def enrich_versions(client, rows, start, end, *, known_submissions=False, defer=None):
     in_window = [r for r in rows if r.get("date") and start <= r["date"] <= end]
     dois = {a[4:] for r in in_window for v in r["aliases"] if (a := alias(v)) and a.startswith("doi:")}
     added = []
-    for group in batches(dois):
-        for w in openalex.pages(client, "doi:" + "|".join(group)):
-            added.append(openalex.record(w, "openalex-version"))
+    try:
+        for group in batches(dois):
+            for w in openalex.pages(client, "doi:" + "|".join(group)):
+                added.append(openalex.record(w, "openalex-version"))
+    except Transient as exc:
+        if defer is None:
+            raise
+        defer("openalex-version", exc)
     arxids = {
         a[6:]
         for r in rows + added

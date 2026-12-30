@@ -32,6 +32,8 @@ def records(client, start, end, config, themes):
                 if error.get("code") == "noRecordsMatch":
                     break
                 raise Unavailable(f"arXiv OAI: {error.get('code')}")
+            if page.find("o:ListRecords", NS) is None:
+                raise Unavailable("Missing arXiv OAI ListRecords response")
             for item in page.findall("o:ListRecords/o:record/o:metadata/a:arXiv", NS):
 
                 def field(name):
