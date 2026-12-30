@@ -5,7 +5,7 @@ from itertools import zip_longest
 from urllib.parse import quote, urlsplit
 
 VERSION = 2
-SOURCE_VERSION = 1
+SOURCE_VERSION = 2
 
 INSTRUCTION = """Read this paper for a time-poor working statistician. Return a self-contained,
 evidence-based bilingual research note. Use the named anchor's actual abstract and supplied
@@ -98,8 +98,11 @@ def merge_reading(old, item):
     if current(item) and (not current(old) or
             ranks.get(item["card"]["basis"], 0) > ranks.get(old["card"]["basis"], 0)):
         old["card"] = item["card"]
-    if item.get("fulltext_checked", "") > old.get("fulltext_checked", ""):
+    if item.get("fulltext_checked") and (item["fulltext_checked"], item.get("fulltext_version", 1)) > (
+        old.get("fulltext_checked", ""), old.get("fulltext_version", 1)
+    ):
         old["fulltext_checked"] = item["fulltext_checked"]
+        old["fulltext_version"] = item.get("fulltext_version", 1)
 
 
 def validate(value, payload):
