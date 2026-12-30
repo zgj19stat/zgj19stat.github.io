@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 import shutil
 
+from . import quality
 from .build import write_json
 from .catalog import normalized
 from .collect.versions import author_signature, preprint_pair
@@ -119,6 +120,8 @@ def reconcile(papers, notes, research, version):
             item = dict(best)
             if best.get("judge"):
                 item["judge"] = dict(best["judge"], id=uid)
+                for entry in entries:
+                    quality.merge(item, entry)
             dates = [e["core_since"] for e in entries if e.get("core_since")
                      and (e.get("judge") or {}).get("grade") == 3]
             if dates and (item.get("judge") or {}).get("grade") == 3:

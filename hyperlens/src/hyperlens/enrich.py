@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 import yaml
 
+from . import quality
 from .batch_filter import eligible
 from .build import build, guide_cutoff, validate
 from .daily import read
@@ -117,8 +118,9 @@ def materialize(papers, notes, cfg, thresholds=None):
                     )
                     for k, v in card[lang].items()
                 }
-        out.append(dict(p, score=score, judgement=j, assessment=entry.get("assessment"),
-                        core_since=entry.get("core_since"), card=card))
+        item = dict(p, score=score, judgement=j, assessment=entry.get("assessment"),
+                    core_since=entry.get("core_since"), card=card)
+        out.append(quality.apply(item, entry, cuts) if score["ring"] == 0 else item)
     return out
 
 
@@ -152,6 +154,7 @@ def eligible_for_guide(paper, entry, cutoff, end=None):
                   or entry.get("fulltext_version", 1) < reading.SOURCE_VERSION))
     return (
         reading.admission(paper, entry) >= cutoff
+        and quality.current(entry).get("status") not in ("scope", "evidence")
         and (not reading.current(entry) or retry)
         and has_core_evidence(entry.get("judge", {}), entry.get("assessment"))
     )
@@ -200,6 +203,7 @@ def enrich(
     themes = {t["id"]: t for t in lens["themes"]}
     anchors = lens["anchors"]
     schema = base.schemas(themes, [a["key"] for a in anchors])
+    schema["quality"] = quality.DAILY_SCHEMA
     catalog = root / ".state/catalog.json"
     abstracts = read(catalog)["anchors"] if catalog.is_file() else []
     anchor_text = {a["key"]: a.get("abstract", "") for a in abstracts}
@@ -252,7 +256,7 @@ def enrich(
         )
         key = digest([task, version, backend, model, effort, prompt])
         with lock:
-            if key in notes["cache"]:
+            if task != "quality" and key in notes["cache"]:
                 cached = notes["cache"][key]
                 return cached["result"], cached["model"]
             if remaining[task] <= 0 or counts.get("exhausted"):
@@ -290,6 +294,10 @@ def enrich(
                 print(f"{backend} {task} deferred: {type(e).__name__}: {str(e)[:100]}", flush=True)
                 persist()
             return None, None
+        # Review responses contain source passages. Persist only a verified,
+        # compact decision after the evidence check, never the raw response.
+        if task == "quality":
+            return value, actual
         with lock:
             notes["cache"][key] = dict(
                 task=task, model=actual, effort=effort, version=version, date=day, result=value
@@ -399,14 +407,13 @@ def enrich(
             anchor_by_key[key], anchor_text.get(key, ""), cfg.get("reading_preprints", {}), url
         )
 
-    def write_guide(p):
+    def write_guide(p, src):
         entry = notes["papers"][p["id"]]
         if remaining["card"] <= 0 or counts.get("exhausted"):
             return
         key = entry["judge"]["closest_anchor"]
         if key not in anchor_by_key:
             return
-        src = source_for(p, True)
         if src["source"] == "abstract" and reading.current(entry):
             # Check again next collection day without generating the same guide.
             with lock:
@@ -433,11 +440,55 @@ def enrich(
                 persist()
                 print(f"Saved bilingual reading for {p['id']} with {key} ({actual}, {src['source']})", flush=True)
 
-    if remaining["card"] > 0 and not counts.get("exhausted"):
-        guides = [p for p in selected if eligible_for_guide(p, notes["papers"][p["id"]], cutoff, end)]
-        guides.sort(key=lambda p: p["date"], reverse=True)
+    review_anchors = {a["key"]: dict(title=a["title"], abstract=anchor_text.get(a["key"], ""))
+                      for a in anchors}
+    # Missing full text gets another check on the next day. Invalid responses
+    # and transient inference errors stay due for the next worker retry.
+    review_day = max(end, day)
+
+    def process_core(p):
+        entry = notes["papers"][p["id"]]
+        if counts.get("exhausted"):
+            return
+        guide = remaining["card"] > 0 and eligible_for_guide(p, entry, cutoff, end)
+        review = remaining.get("quality", 0) > 0 and quality.due(entry, review_day)
+        if not (guide or review):
+            return
+        try:
+            src = source_for(p, True, budget=380000 if review else 200000)
+            if guide:
+                # The reading and independent review share one retrieval.
+                short = dict(src)
+                if src["source"] == "fulltext":
+                    from .llm.sources import passages
+                    blocks, partial = passages(src["blocks"], 200000)
+                    if partial:
+                        short.update(blocks=blocks, source="excerpts")
+                write_guide(p, short)
+            if not review or counts.get("exhausted"):
+                return
+            if src["source"] != "fulltext" or len(src.get("blocks", [])) < 2:
+                with lock:
+                    entry["quality_checked"] = review_day
+                    persist()
+                return
+            item = quality.daily(p, entry, review_anchors, src, call)
+            if item:
+                with lock:
+                    entry["quality"] = item
+                    entry.pop("quality_checked", None)
+                    persist()
+        except (ValueError, KeyError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+            print("Reading or review deferred", p["id"], type(exc).__name__, flush=True)
+
+    if assessment_ids is None and not counts.get("exhausted"):
+        queue = [p for p in papers if (entry := notes["papers"].get(p["id"]))
+                 and entry.get("version") == version and entry.get("embedding") == p.get("embedding")
+                 and has_core_evidence(entry.get("judge", {}), entry.get("assessment"))
+                 and (not core_only or p["score"]["ring"] == 0)]
+        queue.sort(key=lambda p: p["date"], reverse=True)
         with ThreadPoolExecutor(max_workers=settings.get("judge_workers", 1)) as pool:
-            list(pool.map(write_guide, guides))
+            list(pool.map(process_core, queue))
 
     rebuild(root, store, notes)
 
@@ -486,5 +537,5 @@ if __name__ == "__main__":
         args.data.resolve(),
         args.backend,
         core_only=args.core_only,
-        limits={"card": 0} if args.assess_only else None,
+        limits={"card": 0, "quality": 0} if args.assess_only else None,
     )

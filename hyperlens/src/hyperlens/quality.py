@@ -1,4 +1,4 @@
-"""Preview full-text reviews in a fresh site directory. Never write to the ledger."""
+"""Full-text recommendation review, with a separate private preview command."""
 
 import argparse
 from collections import Counter
@@ -10,9 +10,8 @@ from urllib.parse import urlsplit
 
 import yaml
 
-from .build import build, validate, write_json
+from .build import build, validate, valid_review_refs, write_json
 from .daily import read
-from .enrich import materialize, load_notes
 from .llm import base, reading, sources
 from .transport import save
 
@@ -46,6 +45,16 @@ counterargument. Cite at least two distinct body blocks with short literal passa
 (including result or proof evidence). Set uncertain if the sources are ambiguous.
 Write finding, reason and counterpoint in concise Chinese with concrete details.
 Do not repeat a prior reading's criticism without checking it in the paper."""
+
+DAILY_SCHEMA = base.obj(**SCHEMA["properties"], note=base.obj(en=base.TEXT, zh=base.TEXT))
+DAILY_INSTRUCTION = INSTRUCTION + """
+The note is the only field eligible for display. Give a concise bilingual reading
+note (up to 65 English words and 135 Chinese characters) if the paper is useful
+but has an important limitation. Explain a specific design or scope boundary and
+its consequence for the reader. Do not repeat a suspected error or speculate
+about the authors. Keep the two languages consistent. Provide plain text only.
+Use empty strings when there is no limitation. The other fields are discarded
+after checking the recommendation. Do not include quotes in the note."""
 
 
 def digest(value):
@@ -136,6 +145,81 @@ def status(p, entry, anchors, receipt):
     return result
 
 
+def binding(entry):
+    """Scope a result to the assessed version, surviving ID merges and guide expiry."""
+    judge = entry.get("judge") or {}
+    return digest([VERSION, entry.get("version"), entry.get("embedding"),
+                   judge.get("grade"), judge.get("closest_anchor"), judge.get("core_basis")])
+
+
+def release(entry, receipt, note=None, *, correction=False):
+    """Keep only the decision, evidence coordinates and optional public note."""
+    result = receipt["status"]
+    if result not in ("keep", "check", "scope", "evidence") or not valid_review_refs(receipt["refs"]):
+        raise ValueError("A complete review is required")
+    out = dict(binding=binding(entry), status=result, text_digest=receipt["text_digest"],
+               source=receipt["source"], refs=list(receipt["refs"]))
+    if note is not None:
+        en, zh = note["en"].strip(), note["zh"].strip()
+        if (not en or not zh or len(en.split()) > 85 or len(zh) > 180
+                or any(c in en + zh for c in ("<", ">", "://"))):
+            raise ValueError("Invalid public reading note")
+        out["note"] = dict(en=en, zh=zh, kind="correction" if correction else "note")
+    return out
+
+
+def current(entry):
+    item = entry.get("quality") or {}
+    if (item.get("binding") == binding(entry) and item.get("text_digest")
+            and len(set(item.get("refs", []))) >= 2
+            and item.get("status") in ("keep", "check", "scope", "evidence")):
+        return item
+    return {}
+
+
+def due(entry, day):
+    return not current(entry) and entry.get("quality_checked") != day
+
+
+def merge(old, incoming):
+    if current(old) or binding(old) != binding(incoming):
+        return
+    if current(incoming):
+        old["quality"] = incoming["quality"]
+        old.pop("quality_checked", None)
+    elif incoming.get("quality_checked", "") > old.get("quality_checked", ""):
+        old["quality_checked"] = incoming["quality_checked"]
+
+
+def apply(paper, entry, cuts):
+    """Project scheme B without overwriting the original judgement or guide."""
+    item = current(entry)
+    if item.get("status") in ("scope", "evidence"):
+        return dict(paper, score=dict(paper["score"], ring=1, depth=cuts[0]), card=None,
+                    judgement=dict(paper["judgement"], grade=2, core_basis="none"))
+    if item.get("note"):
+        return dict(paper, reading_note=dict(item["note"], url=item["source"], refs=item["refs"]))
+    return paper
+
+
+def daily(p, entry, anchors, source, call):
+    """No raw passages, private reasons or unverified contradictions enter the ledger."""
+    if source["source"] != "fulltext" or len(source.get("blocks", [])) < 2:
+        return None
+    payload = dict(paper=reading.model_input(source), works=anchors, comparison=entry["judge"],
+                   prior_reading=(entry.get("card") or {}).get("zh"))
+    value, model = call("quality", DAILY_INSTRUCTION, payload)
+    if not value:
+        return None
+    review = dict(value)
+    note = review.pop("note")
+    receipt = certify(p, entry, anchors, dict(source, id=p["id"]), review)
+    # Public caveats require positive support for a concrete limitation.
+    show = (receipt["status"] == "check" and not review["alternative"] and review["confidence"] == "high"
+            and review["support"] == "limited" and review["bridge"] in ("direct", "transferable"))
+    return dict(release(entry, receipt, note if show else None), model=model)
+
+
 def project(papers, notes, anchors, receipts, cfg, *, evidence_only=False, corrections=None):
     """Apply one-way, one-ring moves to a private copy of the existing field."""
     out, results = [], {}
@@ -164,6 +248,8 @@ def project(papers, notes, anchors, receipts, cfg, *, evidence_only=False, corre
 
 
 def inputs(root, data):
+    from .enrich import load_notes, materialize
+
     cfg = yaml.safe_load((root / "lens.yaml").read_text())
     meta, lens = [read(data / "site" / (key + ".json")) for key in ("meta", "lens")]
     notes = load_notes(data)

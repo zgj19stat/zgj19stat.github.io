@@ -75,6 +75,18 @@ function chartView(chart, lang) {
   return figure;
 }
 
+export function readingNote(body, p, L, lang) {
+  const note = p.reading_note;
+  if (!note?.[lang]) return;
+  const block = el("aside", "hl-reading-note");
+  const heading = el("div", "hl-block-heading");
+  const refs = el("div", "hl-sources");
+  for (const key of note.refs) refs.append(reference(key, note, L));
+  heading.append(el("h3", "", note.kind === "correction" ? L.readingCorrection : L.readingNote), refs);
+  block.append(heading, prose("p", "", note[lang]));
+  body.append(block);
+}
+
 export function readingBody(body, p, order, open, L, lang) {
   const card = p.card, text = card[lang];
   const top = el("div", "hl-reading-top");
@@ -99,6 +111,7 @@ export function readingBody(body, p, order, open, L, lang) {
   const meta = [p.authors.map((a) => a.name).join(", "), p.venue, dateLabel(p.date, L)].filter(Boolean);
   body.replaceChildren(top, title, original, prose("p", "hl-byline", meta.join(" · ")),
     prose("p", "hl-lead", text.summary));
+  readingNote(body, p, L, lang);
   const comparison = el("section", "hl-comparison");
   const source = el("div", "hl-sources");
   source.append(el("span", "", L.analysis), evidenceLink(card.anchor + " · " + L.basis[card.anchor_basis], card.anchor_url));

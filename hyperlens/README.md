@@ -257,6 +257,27 @@ nor text is available, the item stays pending. Unrecognized reference IDs fail v
 Optional charts require method labels and corresponding numeric cells in a common
 row or column of one cited table. This structural check does not verify every claim.
 
+### Daily full-text review (policy B)
+
+After screening, the scheduled local reader checks each new core admission
+against the owner's works. It shares the source retrieval with the reading
+guide and runs a separate structured review. It requires full text and
+matching passages from two distinct body blocks. Missing text keeps the
+paper in place and is checked again on a later day. Failed inference and
+invalid evidence stay eligible for retry. A review can outlive the seven-day
+guide window. The local reader must be awake and authenticated.
+
+Only a high-confidence topic-only match or a confounded direct comparison
+without another concrete match moves one ring outward. The original judge
+and guide remain available in the ledger. The public projection runs on
+both collection and enrichment. A specific limitation may appear as a
+bilingual reading note with source links, including after the guide expires.
+Suspected contradictions require separate verification before correction.
+The worker stores a compact decision, source URL, identifiers, hashes and
+optional display text. It never caches the raw review response. A change
+to the embedding, comparison work, grade, basis or review version triggers
+reassessment. The assessment-only command skips both guides and reviews.
+
 ### Private core review preview
 
 Run this from the Hyperlens directory against a copy of the data branch. Use

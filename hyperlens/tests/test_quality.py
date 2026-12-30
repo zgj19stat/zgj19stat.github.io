@@ -98,3 +98,120 @@ def test_isolated_model_adapter_and_resume(tmp_path, monkeypatch):
         assert rec["status"] == "evidence" and rec["model"] == "available"
     assert attempts == ["test", "default"]
     assert not data.exists()
+
+
+def test_release_binding_and_reconciliation():
+    entry = dict(ENTRY, embedding="source-a")
+    entry["quality"] = q.release(entry, certify())
+    assert not q.due(entry, "2026-12-30")
+    assert q.current(dict(entry, card=None))
+    assert not q.current(dict(entry, judge=dict(JUDGE, closest_anchor="B")))
+    assert not q.current(dict(entry, embedding="source-b"))
+    recovered = dict(ENTRY, embedding="source-a", quality_checked="2026-12-29")
+    q.merge(recovered, entry)
+    assert q.current(recovered)["status"] == "evidence"
+    assert "quality_checked" not in recovered
+    changed = dict(ENTRY, embedding="other")
+    q.merge(changed, entry)
+    assert q.due(changed, "2026-12-30")
+    assert not q.due(dict(changed, quality_checked="2026-12-30"), "2026-12-30")
+    assert q.due(dict(changed, quality_checked="2026-12-30"), "2026-12-31")
+    assert "reason" not in str(recovered["quality"])
+
+
+def test_production_note_requires_positive_evidence():
+    note = dict(en="A small test.", zh="测试样本较少。")
+
+    def run(**changes):
+        return q.daily(PAPER, ENTRY, ANCHORS, SOURCE,
+                       lambda *_: (dict(review(**changes), note=note), "model"))
+
+    result = run(support="limited")
+    item = q.apply(PAPER, dict(ENTRY, quality=result), [0.27])
+    assert item["reading_note"]["zh"] == note["zh"]
+    assert item["reading_note"]["refs"] == ["page=2", "page=5"]
+    assert "note" not in run(support="contradiction")
+    assert "note" not in run(support="limited", confidence="uncertain")
+    assert "note" not in run(support="limited", alternative="A")
+    with pytest.raises(ValueError):
+        run(references=REFS[:1])
+    with pytest.raises(ValueError):
+        q.release(ENTRY, certify(support="limited"), dict(note, zh="<p>"))
+    assert not q.daily(PAPER, ENTRY, ANCHORS, dict(SOURCE, source="excerpts"),
+                       lambda *_: pytest.fail("No downgrade on excerpts"))
+
+
+@pytest.mark.parametrize("mode", ["evidence", "scope", "check", "retry"])
+def test_daily_review_on_new_admission(tmp_path, monkeypatch, mode):
+    import json
+    import shutil
+    from hyperlens.build import build, shard, write_json, validate
+    from hyperlens.enrich import enrich, load_notes
+    from test_m1 import fixture, ROOT
+    from test_m4 import example_card
+
+    cfg, themes, anchors, papers, thresholds = fixture()
+    root, store = tmp_path / "hyperlens", tmp_path / "data"
+    (root / "docs/prompts").mkdir(parents=True)
+    for name in ("lens.yaml", "docs/prompts/style-zh.md"):
+        shutil.copyfile(ROOT / name, root / name)
+    for a in anchors:
+        a["abstract"] = "Fixture anchor evidence"
+    write_json(root / ".state/catalog.json", {"anchors": anchors})
+    paper = next(p for p in papers if p["id"] == "doi:10.1/pass")
+    paper.update(embedding="abc", abstract="Fixture evidence")
+    uid = paper["id"]
+    write_json(store / "state/records.json", [paper])
+    build(store / "site", cfg, themes, anchors, [paper], "2026-12-02", "2026-12-08",
+          "2026-12-09T00:00:00Z", dict(thresholds=thresholds))
+    calls, fetches = [], []
+
+    def fetch(p, full, **kwargs):
+        fetches.append(p["id"])
+        return dict(SOURCE, id=p["id"], title=p["title"], abstract=p["abstract"])
+
+    def infer(backend, task, prompt, schema, model, effort):
+        calls.append(task)
+        data = json.loads(prompt.split("\nINPUT\n")[-1])
+        key = anchors[0]["key"]
+        if task == "judge":
+            return dict(items=[dict(id=uid, grade=3, closest_anchor=key, themes=[next(iter(themes))],
+                                    relation="complements", contribution="method", core_basis="method",
+                                    why_en="Shared mechanism.", why_zh="方法相近。")])
+        if task == "card":
+            card = example_card(key)
+            card["references"] = dict(method=["page=2"], results=["page=5"], limitations=["page=5"])
+            return card
+        assert task == "quality" and effort == "xhigh"
+        assert data["works"][key]["abstract"] and data["prior_reading"]
+        options = {"scope": dict(bridge="topic_only"), "check": dict(support="limited")}
+        if mode == "retry" and calls.count(task) == 1:
+            return dict(review(references=REFS[:1]), note=dict(en="", zh=""))
+        return dict(review(**options.get(mode, {})), note=dict(en="A small test.", zh="样本较少。"))
+
+    monkeypatch.setattr(q.sources, "source_for", fetch)
+    monkeypatch.setattr(q.reading, "anchor_source", lambda a, text, *_: dict(
+        key=a["key"], title=a["title"], source="abstract", url="", abstract=text, blocks=[]))
+    enrich(root, store, "codex", runner=infer)
+    path = store / "site/papers" / (shard(uid) + ".json")
+    if mode == "retry":
+        assert json.loads(path.read_bytes())[uid]["judgement"]["grade"] == 3
+        assert "quality" not in load_notes(store)["papers"][uid]
+        enrich(root, store, "codex", runner=infer)
+    enrich(root, store, "codex", runner=infer)
+    assert calls == ["judge", "card", "quality"] + (["quality"] if mode == "retry" else [])
+    assert fetches == [uid] * (2 if mode == "retry" else 1)
+    entry = load_notes(store)["papers"][uid]
+    assert entry["judge"]["grade"] == 3 and entry["card"]["basis"] == "fulltext"
+    assert q.current(entry)["status"] == ("evidence" if mode == "retry" else mode)
+    assert REFS[0]["passage"] not in (store / "state/enrichment.json").read_text()
+    public = json.loads(path.read_bytes())[uid]
+    if mode == "check":
+        assert public["card"] and public["reading_note"]["zh"] == "样本较少。"
+        public["reading_note"]["refs"] = ["abstract", "page=5"]
+        write_json(path, {uid: public})
+        with pytest.raises(ValueError, match="Invalid reading note"):
+            validate(store / "site", 1)
+    else:
+        assert public["judgement"]["grade"] == 2 and not public["card"]
+        assert json.loads((store / "site/points.json").read_bytes())["ring"] == [1]
