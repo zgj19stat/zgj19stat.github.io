@@ -10,6 +10,11 @@ MODEL = "sentence-transformers/allenai-specter"
 REVISION = "2c68eeca61259b2dd70c3f2628219f925df7031a"
 
 
+def input_text(title, abstract):
+    """The cache key identifies the exact input text, independently of vector similarity."""
+    return (title + " [SEP] " + abstract).strip()
+
+
 class Encoder:
     def __init__(self, directory, model, offline=False):
         if model != MODEL:
@@ -38,7 +43,7 @@ class Encoder:
             return np.asarray(vectors)
         vectors, missing = {}, {}
         for r in records:
-            text = (r["title"] + " [SEP] " + r["abstract"]).strip()
+            text = input_text(r["title"], r["abstract"])
             fingerprint = hashlib.sha256(text.encode()).hexdigest()
             path = self.directory / (fingerprint + ".f16")
             r["embedding"] = f"{REVISION}/{fingerprint}.f16"

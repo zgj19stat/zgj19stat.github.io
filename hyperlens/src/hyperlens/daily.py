@@ -34,6 +34,9 @@ def restore_vectors(previous, destination):
 
 def accumulate(previous, fresh, versions, end):
     """Keep historical candidates and join IDs bridged by the latest collection."""
+    def priority(record):
+        return record["published"], not (record.get("venue") or "").lower().startswith("zenodo")
+
     result = {}
     for paper in [*previous, *fresh]:
         first, uid, _ = versions[paper["id"]]
@@ -41,12 +44,15 @@ def accumulate(previous, fresh, versions, end):
         old = result.get(uid)
         if old is not None:
             # Prefer journal metadata, then the current observation on a tie.
-            merged = dict(old if old["published"] and not p["published"] else p)
+            preferred = old if priority(old) > priority(p) else p
+            merged = dict(preferred)
             for k in ("aliases", "sources", "references", "cites_anchors", "cited_by_anchors"):
                 merged[k] = sorted(set(old[k]) | set(p[k]))
             contexts = {json.dumps(c, sort_keys=True): c for c in old["contexts"] + p["contexts"]}
             merged["contexts"] = list(contexts.values())
             merged["links"] = links(merged["aliases"])
+            if preferred.get("links", {}).get("oa"):
+                merged["links"]["oa"] = preferred["links"]["oa"]
             merged["date"] = min(old["date"], p["date"])
             merged["arxiv_first"] = min(filter(None, (old["arxiv_first"], p["arxiv_first"])), default=None)
             merged["arxiv_abstract"] = p["arxiv_abstract"] or old["arxiv_abstract"]

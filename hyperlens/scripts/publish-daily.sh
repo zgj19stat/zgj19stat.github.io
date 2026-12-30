@@ -22,9 +22,19 @@ for attempt in 1 2 3; do
     PYTHONPATH="$root/src" python - "$root" "$next" <<'PY'
 from pathlib import Path
 import sys
+from hyperlens.daily import read
+from hyperlens.build import write_json
+from hyperlens.dedup import reconcile
 from hyperlens.enrich import load_notes, rebuild
 root, data = map(Path, sys.argv[1:])
-rebuild(root, data, load_notes(data))
+notes = load_notes(data)
+state = data / "state"
+research = read(state / "research.json") if (state / "research.json").is_file() else {}
+reconcile(read(state / "records.json"), notes, research, read(data / "site/meta.json")["prompt_version"])
+write_json(state / "enrichment.json", notes)
+if research:
+    write_json(state / "research.json", research)
+rebuild(root, data, notes)
 PY
   fi
   rsync -a --delete "$next/site/" site/

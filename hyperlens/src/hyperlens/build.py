@@ -101,11 +101,17 @@ def build(
         }
         for a, g in zip(anchors, geom)
     ]
+    redirects = {}
+    for p in selected:
+        for key in p.get("aliases", []):
+            if key != p["id"] and redirects.setdefault(key, p["id"]) != p["id"]:
+                raise ValueError("Conflicting paper aliases")
     write_json(
         site / "lens.json",
         dict(
             themes=list(themes.values()),
             anchors=public_anchors,
+            redirects=redirects,
             directions=[{k: d[k] for k in ("id", "theme", "name", "name_zh")} for d in directions],
             ring_cuts=cfg["scoring"]["ring_cuts"],
             geometry=cfg["geometry"],
@@ -300,6 +306,9 @@ def validate(site, minimum=0):
 
     meta, lens, pts = (read(p + ".json") for p in ("meta", "lens", "points"))
     ids = pts["id"]
+    live = set(ids)
+    if any(old in live or uid not in live for old, uid in lens.get("redirects", {}).items()):
+        raise ValueError("Ambiguous or dangling paper redirect")
     if (
         set(pts) - {"day"} not in (set(COLUMNS), set(COLUMNS + RANK_COLUMNS))
         or len(set(ids)) != len(ids)

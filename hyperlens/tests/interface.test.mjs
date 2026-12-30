@@ -7,7 +7,15 @@ async function source(name) {
   return import("data:text/javascript;base64," + (await readFile(file)).toString("base64"));
 }
 const { copy, monthLabel } = await source("i18n");
-const { rows, matches, safeUrl, bibtex, timelineSteps } = await source("data");
+const { rows, matches, safeUrl, bibtex, timelineSteps, resolvePaper } = await source("data");
+test("Retired links open the surviving work without adding a second point", () => {
+  const ids = new Map([["doi:main", {}]]);
+  assert.equal(resolvePaper("doi:old", ids, {"doi:old": "doi:main"}), "doi:main");
+  assert.equal(resolvePaper("doi:main", ids), "doi:main");
+  assert.equal(resolvePaper("doi:old", ids, {"doi:old": "doi:missing"}), null);
+  assert.equal(resolvePaper("__proto__", ids), null);
+  assert.equal(ids.size, 1);
+});
 function keys(obj, prefix = "") {
   return Object.entries(obj)
     .flatMap(([key, v]) => {

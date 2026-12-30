@@ -3,6 +3,7 @@ export const copy = {
     title: "Hyperlens",
     linkLabels: {
       doi: "DOI",
+      zenodo: "Zenodo",
       arxiv: "arXiv",
       pdf: "PDF",
       oa: "Open access",
@@ -141,6 +142,7 @@ export const copy = {
     title: "学术透镜",
     linkLabels: {
       doi: "DOI",
+      zenodo: "Zenodo",
       arxiv: "arXiv",
       pdf: "PDF",
       oa: "开放获取",

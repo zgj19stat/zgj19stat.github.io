@@ -11,7 +11,8 @@ from uuid import uuid4
 
 import yaml
 
-from .daily import accumulate, harvest_start, read
+from .daily import harvest_start, read
+from .dedup import consolidate, join_history, reconcile
 from .build import build, validate, write_json
 from .collect.versions import enrich_versions
 from .catalog import normalized
@@ -168,9 +169,13 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
     for w in papers:
         if w["id"] in keep:
             w["sources"] = sorted(set(w["sources"]) | {"openalex-core-hop"})
+    from .enrich import load_notes, materialize
+    notes = load_notes(previous) if previous else {"papers": {}, "briefs": {}}
+    version = cfg["llm"]["prompt_version"]
     identities = remember_identities(known, papers, end)
     if previous:
-        papers = accumulate(read(previous / "state/records.json"), papers, identities, field_end)
+        papers = join_history(read(previous / "state/records.json"), papers, identities, field_end,
+                              notes, version)
         own_ids = {key for a in anchors for key in work_ids(a)}
         own_titles = {normalized(a["title"]) for a in anchors}
         papers = [p for p in papers if not own_ids.intersection(p["aliases"]) and normalized(p["title"]) not in own_titles]
@@ -178,9 +183,14 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         for p in papers:
             for role in ("cites_anchors", "cited_by_anchors"):
                 p[role] = sorted(current_keys.intersection(p[role]))
+    papers, retired = consolidate(papers, identities, notes, field_end, version)
     thresholds = attach_scores(papers, anchors, exemplars, themes, encoder, cfg)
+    research_path = previous / "state/research.json" if previous else None
+    research = read(research_path) if research_path and research_path.is_file() else {}
+    reconcile(papers, notes, research, version)
     report = dict(
         **coverage,
+        duplicates_merged=len(retired),
         initial_candidates=len(initial),
         harvest_window={"start": start, "end": end},
         core_seeds=len(core),
@@ -206,8 +216,6 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
         write_json(tmp / "candidates.json", papers)
         if "cache" in catalog:
             write_json(tmp / "catalog-cache.json", catalog["cache"])
-        from .enrich import load_notes, materialize
-        notes = load_notes(previous) if previous else {"papers": {}, "briefs": {}}
         if previous and (previous / "state/enrichment.json").exists():
             write_json(tmp / "enrichment.json", notes)
         write_json(tmp / "anchor-abstracts.json", {
@@ -215,8 +223,6 @@ def snapshot(work, root, cfg, themes, catalog, client, encoder, start, end, mini
             if a.get("abstract_source", "").startswith("https://arxiv.org/abs/")
                or a.get("abstract_source") == "owner"
         })
-        research_path = previous / "state/research.json" if previous else None
-        research = read(research_path) if research_path and research_path.is_file() else {}
         if historical or research.get("enabled"):
             research.update(enabled=True, coauthors=sorted(p["id"] for p in catalog["people"].values() if p["id"]))
             if historical:

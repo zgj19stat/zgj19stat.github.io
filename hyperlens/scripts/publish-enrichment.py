@@ -27,6 +27,7 @@ args = parser.parse_args()
 root = args.root.resolve()
 sys.path.insert(0, str(root / "src"))
 from hyperlens.build import guide_cutoff
+from hyperlens.dedup import reconcile
 from hyperlens.enrich import eligible_for_guide, enrich, load_notes, rebuild
 from hyperlens.transport import save
 from hyperlens.llm import reading
@@ -42,7 +43,9 @@ def git(folder, *argv):
 
 def combine(data, added, version):
     current = load_notes(data)
-    active = {p["id"]: p["embedding"] for p in json.loads((data / "state/records.json").read_bytes())}
+    records = json.loads((data / "state/records.json").read_bytes())
+    reconcile(records, added, {}, version)
+    active = {p["id"]: p["embedding"] for p in records}
     # A retry merges independent backend receipts into the latest canonical state.
     current["cache"].update(added.get("cache", {}))
     for key, item in added.get("papers", {}).items():

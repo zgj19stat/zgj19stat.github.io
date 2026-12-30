@@ -65,6 +65,31 @@ identities in stable ID order. Semantic Scholar throttling is recorded in
 `meta.json`; OpenAlex citation evidence is also used. Missing abstracts fall back
 to the title. The public bundle records the model and the per-theme thresholds.
 
+### Duplicate works and saved links
+
+Daily collection and backfill compare incoming records with the complete data
+branch before final scoring. Shared persistent IDs and explicit version links
+take precedence. Separate DOI records can also match if the full ordered names
+and the exact title and nonempty abstract agree. The comparison uses the
+encoder input digest already stored in the vector path. Similarity scores never
+establish identity. An unambiguous arXiv and journal pair can also match across
+harvests by normalized title (at least five words) and compatible ordered
+names. Conflicting full given names block an initials match.
+
+The earliest discovery controls the new-work flag. The retained record pools
+citations and links. Old paper URLs resolve through the current lens index.
+When guides compete, prefer a verified full-text guide, then body excerpts,
+then an abstract. The guide keeps its judgement, comparison work, input vector
+and evidence references. A second version does not restart the reading window.
+
+To prepare a separate, validated snapshot from an existing data checkout,
+run the following command from the hyperlens directory. It performs no network
+requests or model calls and leaves the input checkout untouched.
+
+```sh
+PYTHONPATH=src python -m hyperlens.dedup --previous /path/to/data --output /path/to/new-snapshot
+```
+
 Each successful build writes an immutable snapshot under `.state/m1/snapshots/`.
 `current/site/` points to the latest validated output. Its sibling `candidates.json`
 includes rejected candidates, scores and source records. The HTTP cache, embeddings,

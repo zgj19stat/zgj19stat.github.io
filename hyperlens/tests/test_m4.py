@@ -193,7 +193,7 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
     for record in papers:
         record["new"] = False
     admission = dict(next(p for p in papers if p["score"]["included"]),
-                     id="doi:10.1/late", title="A newly indexed paper", embedding="late",
+                     id="doi:10.1/late", aliases=["doi:10.1/late"], title="A newly indexed paper", embedding="late",
                      date="2026-11-29", new=True)
     papers.append(admission)
     write_json(store / "state/records.json", papers)
