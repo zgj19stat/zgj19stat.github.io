@@ -146,7 +146,8 @@ def valid_result(task, value, payload):
 
 def eligible_for_guide(paper, entry, cutoff, end=None):
     retry = (end is not None and (entry.get("card") or {}).get("basis") == "abstract"
-             and entry.get("fulltext_checked", "") < end)
+             and (entry.get("fulltext_checked", "") < end
+                  or entry.get("fulltext_version", 1) < reading.SOURCE_VERSION))
     return (
         reading.admission(paper, entry) >= cutoff
         and (not reading.current(entry) or retry)
@@ -407,7 +408,7 @@ def enrich(
         if src["source"] == "abstract" and reading.current(entry):
             # Check again next collection day without generating the same guide.
             with lock:
-                entry["fulltext_checked"] = end
+                entry.update(fulltext_checked=end, fulltext_version=reading.SOURCE_VERSION)
                 persist()
             return
         if not src["abstract"] and not src.get("blocks"):
@@ -426,7 +427,7 @@ def enrich(
         if card:
             with lock:
                 entry["card"] = reading.finalize(card, src, anchor, actual)
-                entry["fulltext_checked"] = end
+                entry.update(fulltext_checked=end, fulltext_version=reading.SOURCE_VERSION)
                 persist()
                 print(f"Saved bilingual reading for {p['id']} with {key} ({actual}, {src['source']})", flush=True)
 

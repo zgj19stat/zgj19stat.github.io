@@ -143,24 +143,31 @@ def pdf_blocks(data, paper):
     """Preserve physical page numbers even with blank pages or a separate cover."""
     if not shutil.which("pdftotext") or not data.startswith(b"%PDF-"):
         return []
-    try:
-        body = subprocess.run(
-            ["pdftotext", "-layout", "-", "-"], input=data,
-            capture_output=True, timeout=45, check=True,
-        ).stdout.decode(errors="replace")
-    except (OSError, subprocess.SubprocessError):
-        return []
-    pages = body.split("\f")
-    front = normalized(" ".join(pages[:3])[:7000])
     title = normalized(paper["title"]).replace(" ", "")
-    if not title or title not in front.replace(" ", ""):
+    if not title:
+        return []
+    # Layout mode preserves tables but can interleave a sidebar with the title.
+    # Retry the same PDF in reading order, retaining the exact identity checks.
+    for options in (["-layout"], []):
+        try:
+            body = subprocess.run(
+                ["pdftotext", *options, "-", "-"], input=data,
+                capture_output=True, timeout=45, check=True,
+            ).stdout.decode(errors="replace")
+        except (OSError, subprocess.SubprocessError):
+            return []
+        pages = body.split("\f")
+        front = normalized(" ".join(pages[:3])[:7000])
+        if (re.search(r"\b(supplementary (material|information)|supporting information|poster)\b",
+                      front[:130]) or len(" ".join(pages[1:]).strip()) < 1000):
+            return []
+        if title in front.replace(" ", ""):
+            break
+    else:
         return []
     names = [normalized(a["name"]).split() for a in paper.get("authors", []) if a.get("name")]
     tokens = set(re.sub(r"\d+", " ", front).split())
     if names and not any(parts and parts[-1] in tokens for parts in names):
-        return []
-    if (re.search(r"\b(supplementary (material|information)|supporting information|poster)\b",
-                  front[:130]) or len(" ".join(pages[1:]).strip()) < 1000):
         return []
     return [dict(id=f"page={n}", text=page.strip())
             for n, page in enumerate(pages, 1) if page.strip()]

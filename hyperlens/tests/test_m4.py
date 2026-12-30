@@ -222,9 +222,9 @@ def test_worker_resumes_after_rejected_response_and_preserves_budget(tmp_path, m
     saved = load_notes(store)["papers"][uid]
     assert saved["fulltext_checked"] == "2026-12-15"
     assert saved["card"]["basis"] == "abstract"
-    # Simulate upgrading a worker which has never tried the DOI route.
+    # A new extractor should recheck a same-day abstract from the older reader.
     ledger = load_notes(store)
-    del ledger["papers"][uid]["fulltext_checked"]
+    del ledger["papers"][uid]["fulltext_version"]
     write_json(store / "state/enrichment.json", ledger)
     fetches = []
 

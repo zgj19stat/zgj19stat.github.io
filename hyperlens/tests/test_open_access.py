@@ -51,6 +51,30 @@ def test_direct_oa_pdf_and_no_lookup_for_scoring(archive):
     assert short["source"] == "excerpts" and sum(len(b["text"]) for b in short["blocks"]) <= 1000
 
 
+@pytest.mark.parametrize("reflowed, expected", [
+    (BODY, "fulltext"),
+    (BODY.replace(b"Anne Lee", b"Anne Smith"), "abstract"),
+    (BODY.replace(b"shortcuts", b"rewards"), "abstract"),
+    (b"Supplementary material\n" + BODY, "abstract"),
+])
+def test_sidebar_interrupts_pdf_title(archive, monkeypatch, reflowed, expected):
+    calls, _ = archive
+    layout = BODY.replace(b"beyond", b"Received: December 2026      beyond")
+    commands = []
+
+    def extract(command, **kwargs):
+        commands.append(command)
+        return SimpleNamespace(stdout=layout if "-layout" in command else reflowed)
+
+    monkeypatch.setattr(sources.subprocess, "run", extract)
+    result = sources.source_for(PAPER, True)
+    assert result["source"] == expected and calls.count(PDF) == 1
+    assert len(commands) == 2 and "-layout" in commands[0] and "-layout" not in commands[1]
+    if expected == "fulltext":
+        assert [b["id"] for b in result["blocks"]] == ["page=1", "page=3"]
+        assert "Received" not in result["blocks"][0]["text"]
+
+
 @pytest.mark.parametrize("metadata", [b"", b"not JSON", b'{"title":"Wrong paper"}'])
 def test_resolve_doi_despite_missing_or_different_work(archive, metadata):
     calls, pages = archive
@@ -169,6 +193,8 @@ def test_daily_upgrade_preserves_best_card_and_expires():
                  assessment=dict(basis="abstract"), card=dict(card, basis="abstract"))
     assert eligible_for_guide(p, entry, "2026-12-13", "2026-12-19")
     entry["fulltext_checked"] = "2026-12-19"
+    assert eligible_for_guide(p, entry, "2026-12-13", "2026-12-19")
+    reading.merge_reading(entry, dict(entry, fulltext_version=reading.SOURCE_VERSION))
     assert not eligible_for_guide(p, entry, "2026-12-13", "2026-12-19")
     assert eligible_for_guide(p, entry, "2026-12-14", "2026-12-20")
     assert not eligible_for_guide(p, entry, "2026-12-18", "2026-12-24")
