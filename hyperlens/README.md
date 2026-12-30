@@ -257,6 +257,35 @@ nor text is available, the item stays pending. Unrecognized reference IDs fail v
 Optional charts require method labels and corresponding numeric cells in a common
 row or column of one cited table. This structural check does not verify every claim.
 
+### Private core review preview
+
+Run this from the Hyperlens directory against a copy of the data branch. Use
+a new output directory for each run and keep the review files outside the
+checkout. The daily collector and reader do not run this preview.
+
+```sh
+PYTHONPATH=src python -m hyperlens.quality --root . --data "$SNAPSHOT" \
+  --receipts "$PRIVATE/receipts.json" --output "$PRIVATE/preview"
+```
+
+The default replay reads an existing file of structured reviews. Add
+`--assess N` to retrieve papers and use the configured local reader for
+up to N pending works, saving the review after each attempt. A review
+requires verifiable passages in two separate body blocks. The receipts
+keep hashes, source locations and short judgements. Matching text verifies
+the location only. It cannot establish that a scientific claim is correct.
+Missing sources, incomplete evidence and outdated reviews preserve the
+existing position. An apparent contradiction calls for independent checking.
+
+Use `--evidence-only` to move only works whose key comparison fails to
+isolate the effect underlying the recommendation. The default also moves
+topic-only matches. Both previews retain all papers, move at most one
+ring, and leave the original readings and scores untouched. Optionally
+pass `--corrections FILE` with individually verified bilingual limitations
+keyed by paper ID and bound to the corresponding review token.
+
+### Reading digests
+
 Each rebuild derives the bilingual digest and Atom summaries from the available
 readings for the current batch. A retry adds missing entries without a second digest
 call. Earlier readings in the seven-day window remain accessible in the same list.
