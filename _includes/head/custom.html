@@ -3,6 +3,9 @@
 <!-- start custom head snippets -->{% if page.translation_key == 'hyperlens' %}
 <link rel="stylesheet" href="{{ '/assets/hyperlens/hyperlens.css' | relative_url }}">{% endif %}
 <link rel="stylesheet" href="{{ base_path }}/assets/css/bilingual.css">
+{% if page.translation_key == 'demos' %}
+<link rel="stylesheet" href="{{ '/assets/css/demos.css' | relative_url }}">
+{% endif %}
 
 <link rel="icon" href="{{ base_path }}/images/favicon.ico">
 <link rel="mask-icon" href="{{ base_path }}/images/safari-pinned-tab.svg" color="#000000">

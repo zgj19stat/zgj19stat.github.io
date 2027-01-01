@@ -1,4 +1,9 @@
+{% if page.translation_key == 'demos' %}
+{% comment %}Keep native project anchors for language switching. The theme's smoothScroll cancels hash changes.{% endcomment %}
+<script src="{{ '/assets/js/demos.js' | relative_url }}" defer></script>
+{% else %}
 <script src="{{ base_path }}/assets/js/main.min.js"></script>
+{% endif %}
 {% if page.research_map %}
 <script src="{{ base_path }}/assets/js/research-hypergraph.js" defer></script>
 {% endif %}

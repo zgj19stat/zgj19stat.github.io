@@ -1,0 +1,54 @@
+---
+layout: default
+---
+{% include locale.html %}
+{% assign research_url = site.data.languages.publications[site_lang] | relative_url %}
+<main class="demo-gallery" id="top">
+  <aside>
+    <h1>{{ page.title }}</h1>
+    <nav aria-label="{% if site_lang == 'zh' %}项目{% else %}Projects{% endif %}">
+      {% for demo in site.data.demos %}
+        <a href="#{{ demo.id }}"><small aria-hidden="true">{{ forloop.index | prepend: "0" | slice: -2, 2 }}</small>{{ demo.name | escape }}</a>
+      {% endfor %}
+    </nav>
+  </aside>
+  <div>
+    {% for demo in site.data.demos %}
+      {% assign copy = demo[site_lang] %}
+      <article id="{{ demo.id }}" aria-labelledby="{{ demo.id }}-title">
+        <div class="demo-copy">
+          <div class="demo-topic">
+            <small aria-hidden="true">{{ forloop.index | prepend: "0" | slice: -2, 2 }}</small>
+            {{ demo.name | escape }}<span>{{ copy.topic | escape }}</span>
+          </div>
+          <h2 id="{{ demo.id }}-title">{% for part in copy.question %}<span>{{ part | escape }}</span>{% endfor %}</h2>
+          <p>{{ copy.intro | escape }}</p>
+          <div class="demo-actions">
+            <a class="demo-launch" target="_blank" rel="noopener" href="{{ copy.url | escape }}">
+              {{ copy.action | escape }}
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg>
+            </a>
+            <a class="demo-paper" href="{{ research_url }}#{{ demo.paper }}">
+              {% if site_lang == 'zh' %}相关论文{% else %}Related paper{% endif %}{% if demo.paper_label %} · {{ demo.paper_label }}{% endif %} →
+            </a>
+          </div>
+          <details>
+            <summary>{{ copy.prompt | escape }}</summary>
+            <p>{{ copy.explanation | escape }}</p>
+          </details>
+        </div>
+        <figure>
+          <a class="demo-media" href="{{ copy.url | escape }}" target="_blank" rel="noopener" aria-label="{{ copy.action | escape }}">
+            <img src="{{ '/images/demos/' | append: copy.image | relative_url }}" alt="{{ copy.alt | escape }}"
+                 decoding="async"{% unless forloop.first %} loading="lazy"{% endunless %}>
+          </a>
+          {% if copy.credit %}<figcaption>{{ copy.credit | escape }}</figcaption>{% endif %}
+        </figure>
+      </article>
+    {% endfor %}
+    <footer>
+      <a href="{{ research_url }}">{% if site_lang == 'zh' %}浏览全部研究{% else %}All research{% endif %} →</a>
+      <a href="#top">{% if site_lang == 'zh' %}回到顶部{% else %}Back to top{% endif %} ↑</a>
+    </footer>
+  </div>
+</main>

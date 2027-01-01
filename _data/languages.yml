@@ -7,6 +7,9 @@ talks:
 publications:
   en: /publications/
   zh: /cn/publications/
+demos:
+  en: /demos/
+  zh: /cn/demos/
 hyperlens:
   en: /hyperlens/
   zh: /cn/hyperlens/
