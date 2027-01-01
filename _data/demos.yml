@@ -1,0 +1,124 @@
+- id: twins
+  name: TWINS
+  paper: twins
+  en:
+    url: https://twins-test.github.io/#play
+    image: twins.png
+    alt: Nine scatterplots with the same points and different color assignments
+    topic: Two-sample testing
+    question:
+    - Which of these nine plots shows the real groups?
+    intro: The points stay put. One plot keeps the original group labels and the other eight shuffle them. Pick
+      the one you think is real. After four rounds, see how your eye compares with TWINS.
+    action: Play against TWINS
+    prompt: What can two samples tell us?
+    explanation: You were looking for evidence that the two samples come from different distributions. Even if
+      their centers line up, their shapes or spreads can differ. Try “Five changes” next and see which differences
+      are hardest to spot.
+  zh:
+    url: https://twins-test.github.io/cn/#play
+    image: twins.png
+    alt: 九张点的位置相同、配色不同的散点图
+    topic: 两样本检验
+    question:
+    - 九张图里，
+    - 哪一张的分组是真的？
+    intro: 九张图里，点的位置完全相同。只有一张按真实分组上色，另外八张都随机打乱了颜色。挑出你认为是真的那张，四轮之后看看谁的眼力更好。
+    action: 和 TWINS 对战
+    prompt: 两组数据的差别藏在哪儿？
+    explanation: 刚才你在找的，其实是两组数据分布不同的线索。两组点的中心即使重合，散开的程度、形状也可能不同。玩完再去看「五种差别」，试试哪种变化最难看出来。
+
+- id: whoa
+  name: WHOA
+  paper: whoa
+  en:
+    url: https://whoa-mas.github.io/#swap
+    image: whoa.png
+    alt: WHOA’s gauge for whether a task can be solved
+    topic: Agent evaluation
+    question:
+    - Two agents disagree. Who do you trust?
+    intro: One agent has an answer. The other says the task is impossible. Make a call, then press Swap to change
+      only the names on the notes. Watch the needle move, then play six rounds against WHOA and a majority vote.
+    action: Try the swap
+    prompt: Why does the name matter?
+    explanation: An agent that often gives up tells you less by abstaining than one that usually solves tasks like
+      this. WHOA uses each agent’s track record to distinguish an impossible task from a solvable one that stumped
+      the team.
+  zh:
+    url: https://whoa-mas.github.io/cn/#swap
+    image: whoa-zh.png
+    alt: WHOA 对任务是否有解的判断仪表盘
+    topic: 智能体评测
+    question:
+    - 一个说有解，
+    - 一个说无解。
+    - 你信谁？
+    intro: 先看两张字条，猜猜这道题有没有解。点「对调」，让两个智能体互换署名，字条上的话一个字也不改。看看指针往哪边偏，再去闯六关。
+    action: 试试对调署名
+    prompt: 为什么要看谁在弃答？
+    explanation: 同样一句「这题无解」，由谁说出来很重要。一个经常放弃的智能体说做不到，和一个平时总能解出这类题的智能体说做不到，给出的证据分量不同。WHOA 用每个智能体过往的表现来衡量这种差别。
+
+- id: tessera
+  name: TESSERA
+  paper: tessera
+  en:
+    url: https://kejian-zhang.github.io/tessera.html
+    image: tessera.png
+    alt: A simulated request traveling through an agent network to the tool owner
+    topic: Multi-agent coordination
+    question:
+    - Does the winning strategy change as the team grows?
+    intro: Compare Broadcast with Collaborative Prompting at 64 agents. Predict which will win at 256, then move
+      the slider. The bars show measured success rates. The ticks show TESSERA’s predictions.
+    action: Change the team size
+    prompt: How can we predict a larger team?
+    explanation: Running every strategy with hundreds of language model agents is expensive. TESSERA learns how
+      individual agents make decisions in small teams and uses those rules to simulate larger ones. Select “Next
+      success” to follow a request to the one agent with the right tool.
+    credit: Interactive demo by Kejian Zhang
+  zh:
+    url: https://kejian-zhang.github.io/tessera.html
+    image: tessera-zh.png
+    alt: 一条请求在智能体网络中传递到工具持有者的模拟路径
+    topic: 多智能体协作
+    question:
+    - 64 个智能体时胜出，
+    - 换成 256 个还会赢吗？
+    intro: 先把团队规模调到 64，比一比 Broadcast 和 Collaborative Prompting 的成功率。猜猜团队扩大到 256 个智能体时谁会赢，再拖动滑块验证。条形是实测结果，竖线是 TESSERA
+      的预测。
+    action: 调整团队规模
+    prompt: 怎么预估大团队的表现？
+    explanation: 如果每种协作方式都要用几百个智能体跑一遍，评测会很贵。TESSERA 从小团队里学习单个智能体如何做决定，再用这些规则模拟大团队。点「下一个成功任务」，可以跟着一条请求，看它怎样找到拥有工具的智能体。
+    credit: 互动演示由张克俭制作
+
+- id: cscn
+  name: CSCN Atlas
+  paper: directed-hypergraphs
+  paper_label: FOLD
+  en:
+    url: https://cscn-atlas.github.io/#map
+    image: cscn.png
+    alt: A map of coauthorship in statistics, colored by research community
+    topic: Research networks
+    question:
+    - Who has written a paper with your favorite statistician?
+    intro: Search for a researcher you know. Set the team size to 2 to see only two-author papers. Slowly raise
+      the limit to 10. Which communities become connected as you include larger teams?
+    action: Explore the atlas
+    prompt: Why use a hypergraph?
+    explanation: A paper connects an entire team. Drawing a line between each pair can hide which authors actually
+      wrote the same paper together. A hypergraph preserves that group. Switch to Citations and see whether the
+      same communities show up there.
+  zh:
+    url: https://cscn-atlas.github.io/cn/index.html#map
+    image: cscn-zh.png
+    alt: 按研究群体着色的统计学者合作网络
+    topic: 学术网络
+    question:
+    - 你熟悉的统计学家，
+    - 和谁写过论文？
+    intro: 用英文名或拼音搜一位熟悉的学者。先把团队规模调到 2，只看两人合写的论文，再慢慢拉到 10。留意哪些研究群体之间多了连线。
+    action: 探索合作网络
+    prompt: 为什么用超图研究合作？
+    explanation: 一篇多人合写的论文把整支团队连在了一起。把它拆成一对一的连线，就很难看出哪些人共同完成了同一篇论文。这正是用超图研究合作网络的一个理由。再切到「引用网络」，看看合作和引用勾勒出的学术圈有多像。

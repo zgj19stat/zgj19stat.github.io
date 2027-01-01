@@ -2,6 +2,7 @@
 """Regression checks for paired routes and shared, unchanged research records."""
 from html.parser import HTMLParser
 from pathlib import Path
+from urllib.parse import urlsplit
 import hashlib
 import re
 import sys
@@ -22,7 +23,8 @@ class Page(HTMLParser):
 
 
 root = Path(sys.argv[1] if len(sys.argv) > 1 else "_site")
-pairs = [("", "cn"), ("talks", "cn/talks"), ("publications", "cn/publications"), ("hyperlens", "cn/hyperlens")]
+pairs = [("", "cn"), ("talks", "cn/talks"), ("publications", "cn/publications"),
+         ("demos", "cn/demos"), ("hyperlens", "cn/hyperlens")]
 for en_path, zh_path in pairs:
     en = Page(root / en_path / "index.html")
     zh = Page(root / zh_path / "index.html")
@@ -38,6 +40,10 @@ for en_path, zh_path in pairs:
         lens_nav = [a for t,a in page.tags if t == "a" and a.get("href", "").endswith("/hyperlens/") and "data-language-switch" not in a]
         assert len(lens_nav) == 1 and (lens_nav[0].get("aria-current") == "page") == (en_path == "hyperlens")
         assert lens_nav[0]["href"].endswith("/cn/hyperlens/" if lang == "zh-CN" else "/hyperlens/")
+        prefix = "/cn/" if lang == "zh-CN" else "/"
+        demo_nav, = [a for t, a in page.tags if t == "a" and "data-language-switch" not in a
+                     and urlsplit(a.get("href", "")).path == prefix + "demos/"]
+        assert (demo_nav.get("aria-current") == "page") == (en_path == "demos")
         cv = "CV_Chinese.pdf" if lang == "zh-CN" else "CV.pdf"
         assert any(a.get("href", "").endswith("/files/" + cv) for t, a in page.tags if t == "a")
 
@@ -129,8 +135,32 @@ for path, lang in (("hyperlens", "en"), ("cn/hyperlens", "zh")):
     assert widget["data-src"] == "/hyperlens/data/"
     assert (root / "assets/hyperlens/hyperlens.js").is_file()
 
+for prefix in ("", "cn/"):
+    demos = Page(root / prefix / "demos/index.html")
+    research = Page(root / prefix / "publications/index.html")
+    projects = ["twins", "whoa", "tessera", "cscn"]
+    assert [a["id"] for t, a in demos.tags if t == "article"] == projects
+    assert [a["href"] for a in demos.attrs("href") if a["href"].startswith("#") and a["href"] != "#top"] == [
+        "#" + project for project in projects]
+    assert sum(t == "details" for t, a in demos.tags) == len(projects)
+    assert ("互动演示由张克俭制作" if prefix else "Interactive demo by Kejian Zhang") in demos.html
+    links = [a["href"] for a in demos.attrs("href") if a.get("class") == "demo-launch"]
+    assert links == [a["href"] for a in demos.attrs("href") if a.get("class") == "demo-media"]
+    assert links == [
+        f"https://twins-test.github.io/{prefix}#play",
+        f"https://whoa-mas.github.io/{prefix}#swap",
+        "https://kejian-zhang.github.io/tessera.html",
+        "https://cscn-atlas.github.io/" + ("cn/index.html" if prefix else "") + "#map",
+    ]
+    papers = [a["href"] for a in demos.attrs("href") if a.get("class") == "demo-paper"]
+    assert papers == [f"/{prefix}publications/#{key}" for key in projects[:3] + ["directed-hypergraphs"]]
+    assert all(urlsplit(link).fragment in {a["id"] for a in research.attrs("id")} for link in papers)
+    previews = [a for a in demos.attrs("src") if "/images/demos/" in a["src"]]
+    assert len(previews) == len(projects)
+    assert all(a["alt"] and (root / a["src"].lstrip("/")).is_file() for a in previews)
+
 for name in ("CV.pdf", "CV_Chinese.pdf"):
     assert (root / "files" / name).read_bytes().startswith(b"%PDF-")
 assert hashlib.sha256((root / "files/CV.pdf").read_bytes()).hexdigest() == "d9d117c1d02deea962bf1bebe354edf9f906580c0c648df0feccb7c49235768a", "English CV changed"
 assert hashlib.sha256((root / "files/CV_Chinese.pdf").read_bytes()).hexdigest() == "64a41023601195ebb6d67325c727fc0530b8e816ab73b97c60980e62fae46a0a", "Chinese CV changed"
-print("PASS: eight bilingual pages, navigation, shared records, map geometry, and PDF links")
+print("PASS: ten bilingual pages, navigation, demos, shared records, map geometry, and PDF links")

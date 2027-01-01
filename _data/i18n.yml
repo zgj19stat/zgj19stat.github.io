@@ -1,4 +1,5 @@
 en:
+  demos: "Demos"
   hyperlens: "Hyperlens"
   hyperlens_theme: "See this theme in Hyperlens"
   home: "Guojun Zhu | Personal Homepage"
@@ -26,6 +27,7 @@ en:
   themes: "Themes"
   timeline: "Timeline"
 zh:
+  demos: "互动演示"
   hyperlens: "学术透镜"
   hyperlens_theme: "在学术透镜中查看这个研究主题"
   home: "祝国隽 | 个人主页"
