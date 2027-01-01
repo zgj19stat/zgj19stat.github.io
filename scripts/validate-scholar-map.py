@@ -42,7 +42,9 @@ EXPECTED_HYPEREDGES = {
     "generalization": {
         "bad-genius-harness-evolution",
         "ladder",
+        "twins",
     },
+    "tabular-foundation-model": {"twins"},
     "agent": {
         "whoa",
         "agent-cue",
@@ -55,6 +57,7 @@ EXPECTED_HYPEREDGES = {
 }
 
 EXPECTED_MAP_LABELS = {
+    "twins": "TWINS",
     "tessera": "TESSERA",
     "whoa": "WHOA",
     "ladder": "LADDER",
@@ -74,6 +77,7 @@ EXPECTED_MAP_LABELS = {
 }
 
 EXPECTED_TIMELINE_LABELS = {
+    "twins": ("-15", "342", "end"),
     "tessera": ("-15", "216", "end"),
     "whoa": ("-15", "454", "end"),
     "ladder": ("0", "87", "middle"),
@@ -103,6 +107,7 @@ class PublicationPageParser(HTMLParser):
         self.hyperedge_paths: dict[str, list[str]] = {}
         self.assets: set[str] = set()
         self.map_canvas: dict[str, str] = {}
+        self.map_viewbox: list[int] = []
         self.map_root: dict[str, str] = {}
         self.view_buttons: dict[str, dict[str, str]] = {}
         self.timeline_stems: dict[str, dict[str, str]] = {}
@@ -139,6 +144,8 @@ class PublicationPageParser(HTMLParser):
 
         if "data-research-map-canvas" in attributes:
             self.map_canvas = attributes
+        if tag == "svg" and "research-map-svg-title" in attributes.get("aria-labelledby", ""):
+            self.map_viewbox = list(map(int, attributes["viewbox"].split()))
 
         if tag == "circle" and "research-hypergraph__paper-hit" in classes:
             self.paper_hit_targets.append(attributes)
@@ -180,6 +187,7 @@ def require(condition: bool, message: str) -> None:
 
 def validate_contours(parser: PublicationPageParser) -> None:
     """Check the rendered geometry, not just the declared theme memberships."""
+    x0, y0, width, height = parser.map_viewbox
     for edge_id, paths in parser.hyperedge_paths.items():
         require(len(paths) == 3 and len(set(paths)) == 1, f"{edge_id}: fill, line, and hover paths differ")
         tokens = re.findall(r"[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)", paths[0])
@@ -211,7 +219,8 @@ def validate_contours(parser: PublicationPageParser) -> None:
                 t = step / 60
                 s = 1 - t
                 points.append(tuple(s**3*a[k] + 3*s*s*t*b[k] + 3*s*t*t*c[k] + t**3*d[k] for k in (0, 1)))
-        require(all(8 < x < 742 and 8 < y < 542 for x, y in points), f"{edge_id}: clipped contour")
+        require(all(x0 + 8 < x < x0 + width - 8 and y0 + 8 < y < y0 + height - 8
+                    for x, y in points), f"{edge_id}: clipped contour")
         lines = list(zip(points, points[1:] + points[:1]))
 
         def turn(a, b, c):
@@ -252,7 +261,7 @@ def main() -> int:
     validate_contours(parser)
 
     stages = Counter(attributes.get("data-stage") for attributes in parser.paper_nodes.values())
-    require(stages == {"manuscript": 12, "publication": 4}, f"unexpected map status counts: {stages}")
+    require(stages == {"manuscript": 13, "publication": 4}, f"unexpected map status counts: {stages}")
 
     map_labels = {work_id: attributes.get("data-map-label", "") for work_id, attributes in parser.paper_nodes.items()}
     require(map_labels == EXPECTED_MAP_LABELS, f"unexpected map labels: {map_labels}")
@@ -423,7 +432,16 @@ def main() -> int:
     require(tessera_entry.count('aria-label="Co-first author"') == 3, "incorrect TESSERA author credits")
     require('Doudou Zhou<sup class="author-note" aria-label="Corresponding author"' in tessera_entry,
             "missing TESSERA corresponding author")
-    for work_id, stage in [("functional-latent-space-model", "publication"), ("whoa", "manuscript"),
+    twins_start = html.index('<li id="twins"')
+    twins_entry = html[twins_start:html.index("</li>", twins_start)]
+    require(html.index('id="statistical-machine-learning"') < twins_start < html.index('<li id="ladder"'),
+            "TWINS should lead Statistical Machine Learning manuscripts")
+    require(all(name + '<sup class="author-note" aria-label="Corresponding author"' in twins_entry
+                for name in ("Zexi Cai", "Doudou Zhou")), "missing TWINS corresponding authors")
+    require('href="https://arxiv.org/abs/2612.50175"' in twins_entry, "missing TWINS preprint")
+    require(max(parser.paper_nodes, key=lambda uid: int(parser.paper_nodes[uid]["data-theme-y"])) == "twins",
+            "TWINS should sit at the bottom of the map")
+    for work_id, stage in [("twins", "manuscript"), ("functional-latent-space-model", "publication"), ("whoa", "manuscript"),
                            ("tessera", "manuscript")]:
         node = parser.paper_nodes[work_id]
         require(node["data-stage"] == parser.publication_items[work_id]["data-stage"] == stage,
@@ -436,7 +454,7 @@ def main() -> int:
         "the map description does not match its works and themes",
     )
     require("From Jan 2025 to Dec 2026" in html, "the timeline range is not updated")
-    require(html.count('aria-label="Corresponding author"') == 20, "unexpected number of corresponding-author marks")
+    require(html.count('aria-label="Corresponding author"') == 22, "unexpected number of corresponding-author marks")
     require("research-hypergraph.css" in " ".join(parser.assets), "research map stylesheet is missing")
     require("research-hypergraph.js" in " ".join(parser.assets), "research map script is missing")
 

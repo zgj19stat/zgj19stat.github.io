@@ -9,7 +9,7 @@ areas:
 
   - id: statistical-machine-learning
     title: "Statistical Machine Learning"
-    description: "Domain generalization, transfer and multi-source learning, multimodal prediction, and federated learning."
+    description: "Tabular foundation models, domain generalization, transfer and multi-source learning, multimodal prediction, and federated learning."
 
 # Timeline units per calendar month; each year begins where the previous one ends.
 timeline_years:
@@ -70,13 +70,14 @@ hyperedges:
 
   - id: generalization
     title: "Generalization"
-    # Periodic cubic B-spline; controls: [[290,422],[377,407],[517,401],[544,465],[466,498],[318,500],[290,462]].
-    path: "M 385.833 408.5 C 423.667 405.0, 470.333 403.0, 498.167 412.667 C 526.0 422.333, 535.0 443.667, 526.5 459.833 C 518.0 476.0, 492.0 487.0, 454.333 492.833 C 416.667 498.667, 367.333 499.333, 338.0 493.333 C 308.667 487.333, 299.333 474.667, 294.667 461.667 C 290.0 448.667, 290.0 435.333, 304.5 426.167 C 319.0 417.0, 348.0 412.0, 385.833 408.5 Z"
-    label_x: 393
-    label_y: 514
+    # Periodic cubic B-spline; controls: [[281,436],[329,399],[458,393],[550,417],[513,507],[424,601],[355,545]].
+    path: "M 342.5 404.167 C 372.0 397.0, 415.0 395.0, 451.833 398.0 C 488.667 401.0, 519.333 409.0, 528.5 428.0 C 537.667 447.0, 525.333 477.0, 504.333 507.667 C 483.333 538.333, 453.667 569.667, 427.333 576.0 C 401.0 582.333, 378.0 563.667, 354.167 536.167 C 330.333 508.667, 305.667 472.333, 301.333 448.0 C 297.0 423.667, 313.0 411.333, 342.5 404.167 Z"
+    label_x: 415
+    label_y: 391
     members:
       - bad-genius-harness-evolution
       - ladder
+      - twins
 
   - id: agent
     title: "Multi-Agent System"
@@ -93,13 +94,54 @@ hyperedges:
     title: "Agent Evaluation"
     # Periodic cubic B-spline; controls: [[140,488],[202,450],[279,419],[352,372],[399,451],[348,487],[180,548]].
     path: "M 204.5 451.167 C 227.667 439.667, 253.333 429.333, 278.333 416.333 C 303.333 403.333, 327.667 387.667, 347.667 393.0 C 367.667 398.333, 383.333 424.667, 382.667 443.833 C 382.0 463.0, 365.0 475.0, 328.5 491.167 C 292.0 507.333, 236.0 527.667, 201.333 527.833 C 166.667 528.0, 153.333 508.0, 157.0 491.667 C 160.667 475.333, 181.333 462.667, 204.5 451.167 Z"
-    label_x: 270
-    label_y: 531
+    label_x: 206
+    label_y: 545
     members:
       - tessera
       - bad-genius-harness-evolution
 
+  - id: tabular-foundation-model
+    title: "Tabular Foundation Model"
+    # Periodic cubic B-spline; controls: [[319,550],[369,500],[461,488],[512,540],[472,586],[375,618],[317,590]].
+    path: "M 376.0 506.333 C 399.667 496.0, 430.333 492.0, 454.167 498.667 C 478.0 505.333, 495.0 522.667, 496.833 539.0 C 498.667 555.333, 485.333 570.667, 462.5 583.667 C 439.667 596.667, 407.333 607.333, 381.5 608.0 C 355.667 608.667, 336.333 599.333, 327.0 588.0 C 317.667 576.667, 318.333 563.333, 327.0 548.333 C 335.667 533.333, 352.333 516.667, 376.0 506.333 Z"
+    label_x: 340
+    label_y: 624
+    members:
+      - twins
+
 works:
+  - id: twins
+    area: statistical-machine-learning
+    stage: manuscript
+    title: "A Foundation Model for Two-Sample Testing"
+    map_label: "TWINS"
+    map_meta: "Manuscript · Dec 2026"
+    project_note_html:
+      en: >-
+        Only one of nine plots shows the true sample labels. Can you spot it? <a href="https://twins-test.github.io/">Play against TWINS</a>.
+      zh: >-
+        九张图里，只有一张按真实分组着色。你能找出来吗？<a href="https://twins-test.github.io/">和 TWINS 比一比</a>。
+    authors_html: >-
+      <strong>Guojun Zhu</strong>, Chaoqi Wu, Mingshuo Liu,
+      Zexi Cai<sup class="author-note" aria-label="Corresponding author">&#42;</sup>,
+      Doudou Zhou<sup class="author-note" aria-label="Corresponding author">&#42;</sup>
+    details_html: "Manuscript, Dec. 2026."
+    links:
+      - label: "arXiv"
+        url: "https://arxiv.org/abs/2612.50175"
+    map:
+      x: 413
+      y: 544
+      label_x: 413
+      label_y: 525
+      label_anchor: "middle"
+    timeline:
+      y: 338
+      label_dx: -15
+      label_y: 342
+      label_anchor: "end"
+      date: "Dec 2026"
+
   - id: ladder
     area: statistical-machine-learning
     stage: manuscript

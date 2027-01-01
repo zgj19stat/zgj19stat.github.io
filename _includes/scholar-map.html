@@ -22,7 +22,7 @@
   <div class="research-hypergraph__shell">
     <div class="research-hypergraph__canvas" data-research-map-canvas data-hit-radius="18"
          role="region" aria-labelledby="research-map-svg-title" tabindex="0">
-      <svg viewBox="0 0 810 550" role="group" aria-labelledby="research-map-svg-title research-map-svg-desc">
+      <svg viewBox="0 0 810 640" data-timeline-viewbox="0 0 810 550" role="group" aria-labelledby="research-map-svg-title research-map-svg-desc">
         <title id="research-map-svg-title">{% if site_lang == 'zh' %}可切换研究主题和时间轴的交互式导航图{% else %}Interactive research map with theme and timeline views{% endif %}</title>
         <desc id="research-map-svg-desc">{% if site_lang == 'zh' %}图中共有 {{ publication_data.works.size }} 篇论文，按 {{ publication_data.hyperedges.size }} 个研究主题相连，也可切换为2025年1月至2026年12月的时间轴。空心点表示手稿，实心点表示已发表论文。{% else %}Explore {{ publication_data.works.size }} works across {{ publication_data.hyperedges.size }} research themes or along a timeline from January 2025 to December 2026. Manuscripts are hollow and publications are filled.{% endif %}</desc>
 
@@ -140,7 +140,7 @@
                   y="{{ edge.label_y }}"
                   tabindex="0"
                   role="button"
-                  aria-label="{% if site_lang == 'zh' %}查看 {{ edge.title }} 主题下的 {{ edge.members.size }} 篇论文{% else %}Explore {{ edge.title }}, {{ edge.members.size }} works{% endif %}"
+                  aria-label="{% if site_lang == 'zh' %}查看 {{ edge.title }} 主题下的 {{ edge.members.size }} 篇论文{% else %}Explore {{ edge.title }}, {{ edge.members.size }} work{% unless edge.members.size == 1 %}s{% endunless %}{% endif %}"
                   aria-pressed="false"
                   data-hyperedge-label="{{ edge.id }}">{{ edge.title }}</text>
           {% endfor %}
@@ -185,7 +185,7 @@
       <section data-map-template="hyperedge:{{ edge.id }}">
         <p class="research-hypergraph__eyebrow">{% if site_lang == "zh" %}研究主题{% else %}Research theme{% endif %}</p>
         <h3>{{ edge.title }}</h3>
-        <p class="research-hypergraph__count">{% if site_lang == 'zh' %}该主题下共有 {{ edge.members.size }} 篇论文{% else %}{{ edge.members.size }} works in this hyperedge{% endif %}</p>
+        <p class="research-hypergraph__count">{% if site_lang == 'zh' %}该主题下共有 {{ edge.members.size }} 篇论文{% else %}{{ edge.members.size }} work{% unless edge.members.size == 1 %}s{% endunless %} in this hyperedge{% endif %}</p>
         <ul class="research-hypergraph__work-list">
           {% for member_id in edge.members %}
             {% assign member = publication_data.works | where: "id", member_id | first %}

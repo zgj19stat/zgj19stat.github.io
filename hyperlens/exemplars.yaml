@@ -147,6 +147,7 @@ generalization:
   cited_by:
   - LADDER
   cosine: 0.8135
+tabular: []
 evaluation:
 - id: https://doi.org/10.48550/arxiv.2605.27922
   title: 'Harness-Bench: Evaluating Agent Harnesses across Models and Realistic Workflows'
