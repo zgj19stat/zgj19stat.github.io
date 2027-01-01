@@ -188,6 +188,7 @@ def require(condition: bool, message: str) -> None:
 def validate_contours(parser: PublicationPageParser) -> None:
     """Check the rendered geometry, not just the declared theme memberships."""
     x0, y0, width, height = parser.map_viewbox
+    left, right = x0 + width, x0
     for edge_id, paths in parser.hyperedge_paths.items():
         require(len(paths) == 3 and len(set(paths)) == 1, f"{edge_id}: fill, line, and hover paths differ")
         tokens = re.findall(r"[A-Za-z]|-?(?:\d+\.?\d*|\.\d+)", paths[0])
@@ -221,6 +222,8 @@ def validate_contours(parser: PublicationPageParser) -> None:
                 points.append(tuple(s**3*a[k] + 3*s*s*t*b[k] + 3*s*t*t*c[k] + t**3*d[k] for k in (0, 1)))
         require(all(x0 + 8 < x < x0 + width - 8 and y0 + 8 < y < y0 + height - 8
                     for x, y in points), f"{edge_id}: clipped contour")
+        left = min(left, min(x for x, _ in points))
+        right = max(right, max(x for x, _ in points))
         lines = list(zip(points, points[1:] + points[:1]))
 
         def turn(a, b, c):
@@ -244,6 +247,9 @@ def validate_contours(parser: PublicationPageParser) -> None:
                 clearance = min(clearance, math.hypot(x-ax-t*dx, y-ay-t*dy))
             require(inside == (work_id in parser.hyperedges[edge_id]), f"{edge_id}: incorrect enclosure of {work_id}")
             require(clearance > 18, f"{edge_id}: contour too close to {work_id}")
+
+    require(abs((left - x0) - (x0 + width - right)) < width * 0.04,
+            "map contours leave uneven horizontal margins")
 
 
 def main() -> int:
@@ -386,10 +392,17 @@ def main() -> int:
     )
     require("Under review, Oct. 2026." in agent_cue_entry, "the AgentCue review status or date is missing")
     require("Under review · Oct 2026" in parser.paper_nodes["agent-cue"].get("aria-label", ""), "the AgentCue map metadata is missing")
+    x0, y0, width, height = parser.map_viewbox
+    agent_cue = parser.paper_nodes["agent-cue"]
     require(
-        parser.paper_nodes["agent-cue"].get("data-theme-x") == "148"
-        and parser.paper_nodes["agent-cue"].get("data-theme-y") == "422",
+        int(agent_cue["data-theme-x"]) < x0 + width / 3
+        and int(agent_cue["data-theme-y"]) > y0 + height / 2,
         "AgentCue must remain in the lower-left map region",
+    )
+    require(
+        int(chase_node["data-theme-x"]) < int(parser.paper_nodes["twins"]["data-theme-x"])
+        < int(parser.paper_nodes["ladder"]["data-theme-x"]),
+        "TWINS must sit between CHASE and LADDER horizontally",
     )
     require(
         parser.paper_nodes["agent-cue"].get("data-timeline-date") == "Oct 2026",
