@@ -89,7 +89,7 @@ entries = lambda p: re.findall(r'<li id="[^"]+" class="publication-item".*?</li>
 project_note = re.compile(r'<br\s*/?><small class="publication-item__project">(.*?)</small>', re.S)
 
 
-assert len(entries(en)) == 16
+assert len(entries(en)) == 17
 assert [project_note.sub('', item) for item in entries(en)] == [project_note.sub('', item) for item in entries(zh)]
 atlas = '<a href="https://cscn-atlas.github.io/#map">CSCN Atlas</a>'
 for page, wording in ((en, "CSCN dataset"), (zh, "CSCN 数据集")):
@@ -105,6 +105,12 @@ for page, label in ((en, "Play against WHOA"), (zh, "和 WHOA 比一比")):
     assert demo in note and page.html.count('href="https://whoa-mas.github.io/"') == 1
     assert whoa.index(">arXiv</a>") < whoa.index(demo)
 for page, prefix in [(en, "/hyperlens/"), (zh, "/cn/hyperlens/")]:
+    twins, = [entry for entry in entries(page) if 'id="twins"' in entry]
+    note, = project_note.findall(twins)
+    demo = 'href="https://twins-test.github.io/"'
+    assert demo in note and page.html.count(demo) == 1
+    assert ("Play against TWINS" if page is en else "和 TWINS 比一比") in note
+    assert twins.index('href="https://arxiv.org/abs/2612.50175"') < twins.index(demo)
     tessera, = [entry for entry in entries(page) if 'id="tessera"' in entry]
     note, = project_note.findall(tessera)
     demo = 'href="https://kejian-zhang.github.io/tessera.html"'
@@ -113,8 +119,9 @@ for page, prefix in [(en, "/hyperlens/"), (zh, "/cn/hyperlens/")]:
     preprint = '<a href="https://doi.org/10.5281/zenodo.25756304">Preprint</a>'
     assert tessera.index(preprint) < tessera.index(demo)
     themes = {a["data-lens-theme"]:a["href"] for a in page.attrs("data-lens-theme")}
-    assert len(themes) == 7 and all(u.startswith(prefix + "#theme=") for u in themes.values())
-    assert {u.split("=")[-1] for u in themes.values()} == {"mas","evaluation","lsm","hub","generalization","transfer","multisource"}
+    assert len(themes) == 8 and all(u.startswith(prefix + "#theme=") for u in themes.values())
+    assert themes["tabular-foundation-model"] == prefix + "#theme=tabular"
+    assert {u.split("=")[-1] for u in themes.values()} == {"mas","evaluation","lsm","hub","generalization","transfer","multisource","tabular"}
 for path, lang in (("hyperlens", "en"), ("cn/hyperlens", "zh")):
     page = Page(root / path / "index.html")
     widget, = page.attrs("data-src")

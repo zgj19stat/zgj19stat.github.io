@@ -9,6 +9,7 @@
 
   var canvas = root.querySelector("[data-research-map-canvas]");
   var svg = canvas ? canvas.querySelector("svg") : null;
+  var themeViewBox = svg && svg.getAttribute("viewBox");
   var svgViewBox = parseViewBox(svg);
   var panel = root.querySelector("[data-research-map-panel]");
   var description = root.querySelector("[data-map-description]");
@@ -307,6 +308,10 @@
     transientState = null;
     clearProximity();
     root.setAttribute("data-map-view", currentView);
+    if (svg && svg.dataset.timelineViewbox) {
+      svg.setAttribute("viewBox", currentView === "timeline" ? svg.dataset.timelineViewbox : themeViewBox);
+      svgViewBox = parseViewBox(svg);
+    }
 
     viewButtons.forEach(function (button) {
       button.setAttribute("aria-pressed", button.getAttribute("data-map-view-button") === currentView ? "true" : "false");
@@ -410,8 +415,18 @@
 
   touchThemes.forEach(function (button) {
     button.addEventListener("click", function () {
-      togglePinnedEdge(button.getAttribute("data-touch-hyperedge"));
-      if (pinnedState) revealPanel();
+      var id = button.getAttribute("data-touch-hyperedge");
+      togglePinnedEdge(id);
+      if (!pinnedState) return;
+      // Bring the selected contour into the mobile viewport before showing its works.
+      if (canvas && canvas.scrollWidth > canvas.clientWidth && shapesByEdge.has(id)) {
+        var bounds = canvas.getBoundingClientRect();
+        var contour = shapesByEdge.get(id)[0].getBoundingClientRect();
+        if (contour.left < bounds.left || contour.right > bounds.right) {
+          canvas.scrollLeft += (contour.left + contour.right - bounds.left - bounds.right) / 2;
+        }
+      }
+      revealPanel();
     });
   });
 

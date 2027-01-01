@@ -1,6 +1,7 @@
 transfer-learning: transfer
 multi-source-data: multisource
 generalization: generalization
+tabular-foundation-model: tabular
 agent-evaluation: evaluation
 agent: mas
 latent-space-model: lsm

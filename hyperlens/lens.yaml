@@ -68,6 +68,16 @@ themes:   # order = order around the lens; neighbours share anchors
     keywords: [domain generalization, out-of-distribution generalization, unseen domains,
                distribution shift, invariant prediction, invariant risk minimization, reweighting,
                spurious correlation, shortcut learning]
+  - id: tabular
+    name: Tabular Foundation Model
+    color: "#B3D673"
+    scope: >-
+      Foundation models pretrained across tabular datasets for statistical inference
+      and prediction on new tables. This includes synthetic pretraining for two-sample
+      tests and identifying how distributions differ.
+    scope_zh: 在多组表格数据上预训练基础模型，用于新数据上的统计推断与预测。研究问题包括如何用模拟数据训练双样本检验，以及如何辨别两个分布的差异。
+    keywords: [tabular foundation model, tabular in-context learning, tabular pretraining,
+               prior-fitted network, two-sample testing, two-sample test]
   - id: evaluation
     name: Agent Evaluation
     color: "#62D4EF"

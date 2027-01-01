@@ -28,6 +28,14 @@ def test_catalog_uses_the_homepage():
     assert len(cfg["sources"]["journals"]) == 11
 
 
+def test_twins_is_the_first_tabular_anchor():
+    _, themes, anchors = load_catalog(ROOT)
+    assert themes["tabular"]["name"] == "Tabular Foundation Model"
+    twins, = [a for a in anchors if "tabular" in a["themes"]]
+    assert twins["key"] == "TWINS" and twins["ids"] == {"arxiv": "2612.50175"}
+    assert set(twins["themes"]) == {"generalization", "tabular"}
+
+
 def test_unlinked_manuscripts_use_supplied_text_or_flag_the_title(tmp_path):
     cfg, _, anchors = load_catalog(ROOT)
     supplied_keys = {p.stem for p in (ROOT / "abstracts").glob("*.txt")}
